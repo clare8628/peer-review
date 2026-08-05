@@ -274,12 +274,29 @@ async function loadGallery() {
     $("galleryEmpty").classList.toggle("hidden", items.length > 0);
 
     items.forEach((item) => {
-      const card = document.createElement("div");
+      const safe = isSafeUrl(item.url);
+      const card = document.createElement(safe ? "a" : "div");
       card.className = "gallery-card";
+      if (safe) {
+        card.href = item.url;
+        card.target = "_blank";
+        card.rel = "noopener";
+      }
 
-      const frame = document.createElement("div");
-      frame.className = "frame";
-      card.appendChild(frame);
+      const thumbWrap = document.createElement("div");
+      thumbWrap.className = "thumb-wrap";
+      if (safe) {
+        const img = document.createElement("img");
+        img.loading = "lazy";
+        img.decoding = "async";
+        img.alt = item.title || t("untitled_work");
+        img.src = `https://s.wordpress.com/mshots/v1/${encodeURIComponent(item.url)}?w=480&h=300`;
+        img.addEventListener("error", () => thumbWrap.classList.add("thumb-fallback"));
+        thumbWrap.appendChild(img);
+      } else {
+        thumbWrap.classList.add("thumb-fallback");
+      }
+      card.appendChild(thumbWrap);
 
       const body = document.createElement("div");
       body.className = "card-body";
@@ -293,14 +310,11 @@ async function loadGallery() {
       author.textContent = t("by_label").replace("%s", item.studentName);
       body.appendChild(author);
 
-      if (isSafeUrl(item.url)) {
-        const a = document.createElement("a");
-        a.href = item.url;
-        a.target = "_blank";
-        a.rel = "noopener";
-        a.className = "visit-btn";
-        a.textContent = t("view_work_btn");
-        body.appendChild(a);
+      if (safe) {
+        const visit = document.createElement("span");
+        visit.className = "visit-btn";
+        visit.textContent = t("view_work_btn");
+        body.appendChild(visit);
       }
 
       card.appendChild(body);
