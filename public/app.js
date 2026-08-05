@@ -4,15 +4,28 @@ let currentType = "text";
 
 const $ = (id) => document.getElementById(id);
 
+let idLabelText = null;
+
+function applyIdLabel() {
+  const el = $("studentIdLabel");
+  if (el) el.textContent = idLabelText || t("student_id");
+}
+
 async function loadCourseInfo() {
   try {
     const res = await fetch(`${API}/settings`);
     const data = await res.json();
     $("courseTitle").textContent = data.course_name || t("app_title");
     $("courseSub").textContent = data.semester || "";
+    idLabelText = data.id_label && data.id_label.trim() ? data.id_label.trim() : null;
+    applyIdLabel();
   } catch (e) {
     /* non-fatal */
   }
+}
+
+if ($("langToggle")) {
+  $("langToggle").addEventListener("click", applyIdLabel);
 }
 
 function showStep(step) {
@@ -150,8 +163,31 @@ async function loadMySubmission() {
     $("mySubmissionBlock").classList.remove("hidden");
     $("submitWorkBtn").textContent = t("resubmit_btn");
     renderPreview($("mySubmissionPreview"), data.submission);
+  } else {
+    $("mySubmissionBlock").classList.add("hidden");
+    $("submitWorkBtn").textContent = t("submit_btn");
   }
 }
+
+$("deleteSubmissionBtn").addEventListener("click", async () => {
+  if (!confirm(t("delete_confirm"))) return;
+  $("deleteSubmissionBtn").disabled = true;
+  try {
+    const res = await fetch(`${API}/submissions?studentId=${encodeURIComponent(session.studentId)}`, {
+      method: "DELETE",
+    });
+    const data = await res.json();
+    if (data.ok) {
+      $("workTitle").value = "";
+      $("workText").value = "";
+      $("workUrl").value = "";
+      await loadMySubmission();
+      await loadGallery();
+    }
+  } finally {
+    $("deleteSubmissionBtn").disabled = false;
+  }
+});
 
 // ---------- Peer review ----------
 async function loadAssignments() {
@@ -267,13 +303,29 @@ function isSafeUrl(value) {
 // mshots may still be generating the screenshot on first request; retry a
 // few times with a cache-busting param (its response is cached for 12h,
 // so a plain re-request would just replay the "generating" placeholder).
+// Requesting a tall viewport (capped ~2x width by mshots) captures more of
+// the page than just the fold, so hovering can reveal it further down.
 function loadThumbWithRetry(img, targetUrl, attempt = 0) {
-  const base = `https://s.wordpress.com/mshots/v1/${encodeURIComponent(targetUrl)}?w=480&h=300`;
+  const base = `https://s.wordpress.com/mshots/v1/${encodeURIComponent(targetUrl)}?w=480&h=960`;
   img.src = attempt === 0 ? base : `${base}&_retry=${attempt}`;
   const delays = [4000, 8000, 15000];
   if (attempt < delays.length) {
     setTimeout(() => loadThumbWithRetry(img, targetUrl, attempt + 1), delays[attempt]);
   }
+}
+
+// On hover, slowly scroll the tall thumbnail up inside its clipped box so
+// the rest of the captured page comes into view; reset when the mouse leaves.
+function setupThumbHoverScroll(img, wrap) {
+  const recalc = () => {
+    if (!img.naturalWidth || !img.clientWidth) return;
+    const renderedHeight = img.clientWidth * (img.naturalHeight / img.naturalWidth);
+    const shift = Math.max(0, renderedHeight - wrap.clientHeight);
+    img.style.setProperty("--hover-shift", `-${shift}px`);
+  };
+  img.addEventListener("load", recalc);
+  if (img.complete) recalc();
+  window.addEventListener("resize", recalc);
 }
 
 async function loadGallery() {
@@ -305,6 +357,7 @@ async function loadGallery() {
         img.addEventListener("error", () => thumbWrap.classList.add("thumb-fallback"));
         thumbWrap.appendChild(img);
         loadThumbWithRetry(img, item.url);
+        setupThumbHoverScroll(img, thumbWrap);
       } else {
         thumbWrap.classList.add("thumb-fallback");
       }
@@ -321,13 +374,6 @@ async function loadGallery() {
       author.className = "author";
       author.textContent = t("by_label").replace("%s", item.studentName);
       body.appendChild(author);
-
-      if (safe) {
-        const visit = document.createElement("span");
-        visit.className = "visit-btn";
-        visit.textContent = t("view_work_btn");
-        body.appendChild(visit);
-      }
 
       card.appendChild(body);
       grid.appendChild(card);

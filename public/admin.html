@@ -47,6 +47,8 @@
         <input type="text" id="setCourseName" />
         <label>班級人數</label>
         <input type="text" id="setClassSize" />
+        <label>識別碼欄位名稱（例如：學號、組別）</label>
+        <input type="text" id="setIdLabel" placeholder="學號" />
       </div>
       <div>
         <label>上傳密碼（給學生）</label>
@@ -86,13 +88,14 @@
       <table class="stats-table" id="statsTable">
         <thead>
           <tr>
-            <th>學號</th>
+            <th id="statsIdHeader">學號</th>
             <th>姓名</th>
             <th>類型</th>
             <th>標題</th>
             <th>平均星等</th>
             <th>已收評論數</th>
             <th>留言</th>
+            <th></th>
           </tr>
         </thead>
         <tbody id="statsBody"></tbody>

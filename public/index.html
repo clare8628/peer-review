@@ -46,12 +46,12 @@
       <div class="card" id="loginCard">
         <h2 data-i18n="step_login">① 驗證身份</h2>
         <div id="loginError" class="notice error hidden"></div>
-        <label data-i18n="upload_password">上傳密碼</label>
-        <input type="password" id="uploadPassword" autocomplete="off" />
-        <label data-i18n="student_id">學號</label>
+        <label id="studentIdLabel" data-i18n="student_id">學號</label>
         <input type="text" id="studentId" autocomplete="off" />
         <label data-i18n="student_name">姓名</label>
         <input type="text" id="studentName" autocomplete="off" />
+        <label data-i18n="upload_password">上傳密碼</label>
+        <input type="password" id="uploadPassword" autocomplete="off" />
         <div class="btn-row">
           <button class="btn" id="loginBtn" data-i18n="login_btn">驗證並進入</button>
         </div>
@@ -86,6 +86,9 @@
         <div id="mySubmissionBlock" class="hidden" style="margin-top:20px;">
           <h3 data-i18n="my_submission">我目前的作業</h3>
           <div class="submission-preview" id="mySubmissionPreview"></div>
+          <div class="btn-row">
+            <button class="btn danger" id="deleteSubmissionBtn" data-i18n="delete_submission_btn">刪除我的作業</button>
+          </div>
         </div>
       </div>
 

@@ -18,6 +18,7 @@ const ALLOWED_KEYS = [
   "admin_username",
   "admin_password",
   "reviews_per_student",
+  "id_label",
 ];
 
 export async function onRequestPost({ request, env }) {

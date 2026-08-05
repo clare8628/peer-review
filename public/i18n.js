@@ -36,7 +36,8 @@ const I18N = {
     gallery_empty: "目前還沒有作品上傳，敬請期待。",
     untitled_work: "未命名作品",
     by_label: "作者：%s",
-    view_work_btn: "參觀作品 →",
+    delete_submission_btn: "刪除我的作業",
+    delete_confirm: "確定要刪除你的作業嗎？此動作無法復原。",
   },
   en: {
     app_title: "Assignment Peer Review Platform",
@@ -75,7 +76,8 @@ const I18N = {
     gallery_empty: "No projects have been uploaded yet — check back soon.",
     untitled_work: "Untitled project",
     by_label: "By %s",
-    view_work_btn: "Visit project →",
+    delete_submission_btn: "Delete my submission",
+    delete_confirm: "Delete your submission? This cannot be undone.",
   },
 };
 

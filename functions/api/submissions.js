@@ -46,3 +46,24 @@ export async function onRequestPost({ request, env }) {
 
   return json({ ok: true });
 }
+
+export async function onRequestDelete({ request, env }) {
+  const url = new URL(request.url);
+  const studentId = url.searchParams.get("studentId");
+  if (!studentId) return json({ ok: false, error: "missing_studentId" }, 400);
+
+  const submission = await env.DB.prepare(
+    "SELECT id FROM submissions WHERE student_id = ?"
+  )
+    .bind(studentId)
+    .first();
+  if (!submission) return json({ ok: false, error: "not_found" }, 404);
+
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM reviews WHERE submission_id = ?").bind(submission.id),
+    env.DB.prepare("DELETE FROM assignments WHERE submission_id = ?").bind(submission.id),
+    env.DB.prepare("DELETE FROM submissions WHERE id = ?").bind(submission.id),
+  ]);
+
+  return json({ ok: true });
+}

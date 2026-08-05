@@ -67,6 +67,8 @@ async function loadSettings() {
   $("setAdminUsername").value = s.admin_username || "";
   $("setAdminPassword").value = s.admin_password || "";
   $("setReviewsPerStudent").value = s.reviews_per_student || "";
+  $("setIdLabel").value = s.id_label || "";
+  $("statsIdHeader").textContent = s.id_label || "學號";
 }
 
 $("saveSettingsBtn").addEventListener("click", async () => {
@@ -78,6 +80,7 @@ $("saveSettingsBtn").addEventListener("click", async () => {
     admin_username: $("setAdminUsername").value.trim(),
     admin_password: $("setAdminPassword").value.trim(),
     reviews_per_student: $("setReviewsPerStudent").value.trim(),
+    id_label: $("setIdLabel").value.trim(),
   };
   const res = await fetch(`${API}/admin/settings`, {
     method: "POST",
@@ -149,7 +152,28 @@ async function loadStats() {
       <td>${avg}</td>
       <td>${item.reviewCount}</td>
       <td><div class="comments-list">${commentsHtml || "-"}</div></td>
+      <td></td>
     `;
+
+    const deleteBtn = document.createElement("button");
+    deleteBtn.className = "link-btn";
+    deleteBtn.textContent = "刪除";
+    deleteBtn.addEventListener("click", async () => {
+      if (!confirm(`確定要刪除「${item.studentName}」的作業嗎？此動作無法復原。`)) return;
+      deleteBtn.disabled = true;
+      try {
+        const res = await fetch(`${API}/admin/submissions?id=${item.submissionId}`, {
+          method: "DELETE",
+          headers: authHeaders(),
+        });
+        const data = await res.json();
+        if (data.ok) await loadStats();
+      } finally {
+        deleteBtn.disabled = false;
+      }
+    });
+    tr.lastElementChild.appendChild(deleteBtn);
+
     tbody.appendChild(tr);
   });
 }

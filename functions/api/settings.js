@@ -11,5 +11,6 @@ export async function onRequestGet({ env }) {
     course_name: settings.course_name,
     class_size: settings.class_size,
     reviews_per_student: settings.reviews_per_student,
+    id_label: settings.id_label,
   });
 }
