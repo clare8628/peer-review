@@ -31,6 +31,9 @@ export async function onRequestPost({ request, env }) {
   if (!content || !content.trim()) {
     return json({ ok: false, error: "missing_content" }, 400);
   }
+  if (!title || !title.trim()) {
+    return json({ ok: false, error: "missing_title" }, 400);
+  }
 
   await env.DB.prepare(
     `INSERT INTO submissions (student_id, student_name, type, content, title)
@@ -41,7 +44,7 @@ export async function onRequestPost({ request, env }) {
        content = excluded.content,
        title = excluded.title`
   )
-    .bind(studentId, name, type, content.trim(), title || null)
+    .bind(studentId, name, type, content.trim(), title.trim())
     .run();
 
   return json({ ok: true });

@@ -64,7 +64,19 @@ async function loadCourseInfo() {
 
 // ---------- Auth modal ----------
 function updateAuthButtonLabel() {
-  $("authButton").textContent = session && session.name ? session.name : t("student_login_btn");
+  const loggedIn = !!(session && session.name);
+  $("authButton").textContent = loggedIn ? session.name : t("student_login_btn");
+  $("headerLogoutBtn").classList.toggle("hidden", !loggedIn);
+}
+
+function doLogout() {
+  session = null;
+  pendingPassword = null;
+  localStorage.removeItem("session");
+  $("studentId").value = "";
+  $("uploadPassword").value = "";
+  updateAuthButtonLabel();
+  closeModal();
 }
 
 function showPasswordStep() {
@@ -100,15 +112,8 @@ $("authModalOverlay").addEventListener("click", (e) => {
   if (e.target.id === "authModalOverlay") closeModal();
 });
 
-$("logoutBtn").addEventListener("click", () => {
-  session = null;
-  pendingPassword = null;
-  localStorage.removeItem("session");
-  $("studentId").value = "";
-  $("uploadPassword").value = "";
-  updateAuthButtonLabel();
-  closeModal();
-});
+$("logoutBtn").addEventListener("click", doLogout);
+$("headerLogoutBtn").addEventListener("click", doLogout);
 
 // ---------- Step A: verify identity ----------
 $("verifyBtn").addEventListener("click", async () => {
@@ -158,7 +163,14 @@ document.querySelectorAll(".type-tab").forEach((tab) => {
 $("submitWorkBtn").addEventListener("click", async () => {
   const name = $("studentName").value.trim();
   const title = $("workTitle").value.trim();
+  $("submitError").classList.add("hidden");
+
   if (!name) return;
+  if (!title) {
+    $("submitError").textContent = t("title_required_error");
+    $("submitError").classList.remove("hidden");
+    return;
+  }
 
   const payload = {
     studentId: session.studentId,

@@ -177,7 +177,7 @@ async function loadStats() {
     editBtn.textContent = "編輯";
     editBtn.addEventListener("click", async () => {
       const newTitle = prompt("編輯標題", item.title || "");
-      if (newTitle === null) return;
+      if (newTitle === null || !newTitle.trim()) return;
       const newContent = prompt(
         item.type === "url" ? "編輯網址" : "編輯文字內容",
         item.content || ""
