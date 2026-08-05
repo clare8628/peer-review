@@ -264,6 +264,18 @@ function isSafeUrl(value) {
   }
 }
 
+// mshots may still be generating the screenshot on first request; retry a
+// few times with a cache-busting param (its response is cached for 12h,
+// so a plain re-request would just replay the "generating" placeholder).
+function loadThumbWithRetry(img, targetUrl, attempt = 0) {
+  const base = `https://s.wordpress.com/mshots/v1/${encodeURIComponent(targetUrl)}?w=480&h=300`;
+  img.src = attempt === 0 ? base : `${base}&_retry=${attempt}`;
+  const delays = [4000, 8000, 15000];
+  if (attempt < delays.length) {
+    setTimeout(() => loadThumbWithRetry(img, targetUrl, attempt + 1), delays[attempt]);
+  }
+}
+
 async function loadGallery() {
   try {
     const res = await fetch(`${API}/gallery`);
@@ -290,9 +302,9 @@ async function loadGallery() {
         img.loading = "lazy";
         img.decoding = "async";
         img.alt = item.title || t("untitled_work");
-        img.src = `https://s.wordpress.com/mshots/v1/${encodeURIComponent(item.url)}?w=480&h=300`;
         img.addEventListener("error", () => thumbWrap.classList.add("thumb-fallback"));
         thumbWrap.appendChild(img);
+        loadThumbWithRetry(img, item.url);
       } else {
         thumbWrap.classList.add("thumb-fallback");
       }
