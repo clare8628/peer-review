@@ -1,0 +1,48 @@
+import { json, optionsResponse } from "./_utils.js";
+
+export async function onRequestOptions() {
+  return optionsResponse();
+}
+
+export async function onRequestGet({ request, env }) {
+  const url = new URL(request.url);
+  const studentId = url.searchParams.get("studentId");
+  if (!studentId) return json({ ok: false, error: "missing_studentId" }, 400);
+
+  const row = await env.DB.prepare(
+    "SELECT * FROM submissions WHERE student_id = ?"
+  )
+    .bind(studentId)
+    .first();
+
+  return json({ ok: true, submission: row || null });
+}
+
+export async function onRequestPost({ request, env }) {
+  const body = await request.json().catch(() => ({}));
+  const { studentId, name, type, content, title } = body;
+
+  if (!studentId || !name || !type) {
+    return json({ ok: false, error: "missing_fields" }, 400);
+  }
+  if (!["text", "url"].includes(type)) {
+    return json({ ok: false, error: "invalid_type" }, 400);
+  }
+  if (!content || !content.trim()) {
+    return json({ ok: false, error: "missing_content" }, 400);
+  }
+
+  await env.DB.prepare(
+    `INSERT INTO submissions (student_id, student_name, type, content, title)
+     VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(student_id) DO UPDATE SET
+       student_name = excluded.student_name,
+       type = excluded.type,
+       content = excluded.content,
+       title = excluded.title`
+  )
+    .bind(studentId, name, type, content.trim(), title || null)
+    .run();
+
+  return json({ ok: true });
+}
