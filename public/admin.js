@@ -69,6 +69,8 @@ async function loadSettings() {
   $("setReviewsPerStudent").value = s.reviews_per_student || "";
   $("setIdLabel").value = s.id_label || "";
   $("statsIdHeader").textContent = s.id_label || "學號";
+  $("setCourseGoal").value = s.course_goal || "";
+  $("setAnnouncement").value = s.announcement || "";
 }
 
 $("saveSettingsBtn").addEventListener("click", async () => {
@@ -81,6 +83,8 @@ $("saveSettingsBtn").addEventListener("click", async () => {
     admin_password: $("setAdminPassword").value.trim(),
     reviews_per_student: $("setReviewsPerStudent").value.trim(),
     id_label: $("setIdLabel").value.trim(),
+    course_goal: $("setCourseGoal").value.trim(),
+    announcement: $("setAnnouncement").value.trim(),
   };
   const res = await fetch(`${API}/admin/settings`, {
     method: "POST",
@@ -155,6 +159,51 @@ async function loadStats() {
       <td></td>
     `;
 
+    const actionsCell = tr.lastElementChild;
+    actionsCell.className = "row-actions";
+
+    if (item.type === "url" && isSafeUrl(item.content)) {
+      const linkA = document.createElement("a");
+      linkA.className = "link-btn";
+      linkA.href = item.content;
+      linkA.target = "_blank";
+      linkA.rel = "noopener";
+      linkA.textContent = "連結";
+      actionsCell.appendChild(linkA);
+    }
+
+    const editBtn = document.createElement("button");
+    editBtn.className = "link-btn";
+    editBtn.textContent = "編輯";
+    editBtn.addEventListener("click", async () => {
+      const newTitle = prompt("編輯標題", item.title || "");
+      if (newTitle === null) return;
+      const newContent = prompt(
+        item.type === "url" ? "編輯網址" : "編輯文字內容",
+        item.content || ""
+      );
+      if (newContent === null || !newContent.trim()) return;
+      editBtn.disabled = true;
+      try {
+        const res = await fetch(`${API}/submissions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            studentId: item.studentId,
+            name: item.studentName,
+            type: item.type,
+            title: newTitle.trim(),
+            content: newContent.trim(),
+          }),
+        });
+        const data = await res.json();
+        if (data.ok) await loadStats();
+      } finally {
+        editBtn.disabled = false;
+      }
+    });
+    actionsCell.appendChild(editBtn);
+
     const deleteBtn = document.createElement("button");
     deleteBtn.className = "link-btn";
     deleteBtn.textContent = "刪除";
@@ -172,10 +221,19 @@ async function loadStats() {
         deleteBtn.disabled = false;
       }
     });
-    tr.lastElementChild.appendChild(deleteBtn);
+    actionsCell.appendChild(deleteBtn);
 
     tbody.appendChild(tr);
   });
+}
+
+function isSafeUrl(value) {
+  try {
+    const u = new URL(value);
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch (e) {
+    return false;
+  }
 }
 
 function escapeHtml(str) {

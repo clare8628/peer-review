@@ -8,109 +8,122 @@
 </head>
 <body>
 
+<!-- Layer 1: top bar — identity, sorting -->
 <header class="top">
   <div class="title-block">
     <h1 id="courseTitle">作業同儕互評平台</h1>
     <p id="courseSub"></p>
   </div>
-  <div style="display:flex; gap:8px;">
+  <div class="top-actions">
+    <div class="sort-group" id="sortGroup">
+      <button class="sort-tab active" data-sort="time" data-i18n="sort_time">依時間</button>
+      <button class="sort-tab" data-sort="id" data-i18n="sort_id">依學號</button>
+      <button class="sort-tab" data-sort="stars" data-i18n="sort_stars">依星等</button>
+    </div>
     <button class="lang-toggle" id="langToggle">EN</button>
+    <button class="lang-toggle" id="authButton" data-i18n="student_login_btn">學生登入</button>
     <a class="lang-toggle" href="/admin.html" data-i18n="teacher_login">教師登入</a>
   </div>
 </header>
 
-<div class="layout">
+<!-- Layer 2: course goal / motivational quote / announcement -->
+<section class="info-band">
+  <div class="info-card">
+    <h4 data-i18n="course_goal_label">課程目標</h4>
+    <p id="courseGoalText"></p>
+  </div>
+  <div class="info-card">
+    <h4 data-i18n="quote_label">今日一句</h4>
+    <p id="quoteText"></p>
+  </div>
+  <div class="info-card">
+    <h4 data-i18n="announcement_label">課程公告</h4>
+    <p id="announcementText"></p>
+  </div>
+</section>
 
-  <!-- Gallery: public showcase, visible to everyone without logging in -->
-  <main class="gallery-main">
-    <div class="gallery-hero">
-      <h2 data-i18n="gallery_title">作品展示</h2>
-      <p class="subtitle" data-i18n="gallery_subtitle">目前所有同學上傳的網址作品，歡迎互相參觀。</p>
+<!-- Layer 3: gallery — the main event -->
+<main class="gallery-main">
+  <div id="galleryEmpty" class="notice info hidden" data-i18n="gallery_empty">目前還沒有作品上傳，敬請期待。</div>
+  <div class="gallery-grid" id="galleryGrid"></div>
+</main>
+
+<!-- Student auth modal: identity + submission + peer review -->
+<div class="modal-overlay hidden" id="authModalOverlay">
+  <div class="modal">
+    <button class="modal-close" id="authModalClose" aria-label="close">&times;</button>
+
+    <!-- Step A: verify identity (id + password only) -->
+    <div id="passwordStep">
+      <h2 data-i18n="step_login">驗證身份</h2>
+      <div id="loginError" class="notice error hidden"></div>
+      <label id="studentIdLabel" data-i18n="student_id">學號</label>
+      <input type="text" id="studentId" autocomplete="off" />
+      <label data-i18n="upload_password">上傳密碼</label>
+      <input type="password" id="uploadPassword" autocomplete="off" />
+      <div class="btn-row">
+        <button class="btn" id="verifyBtn" data-i18n="verify_btn">驗證</button>
+      </div>
     </div>
 
-    <div id="galleryEmpty" class="notice info hidden" data-i18n="gallery_empty">目前還沒有作品上傳，敬請期待。</div>
-
-    <div class="gallery-grid" id="galleryGrid"></div>
-  </main>
-
-  <!-- Sidebar: student login + upload -->
-  <aside class="side-panel">
-    <div class="side-content">
-
-      <div id="sessionBar" class="session-bar hidden">
-        <span id="sessionName"></span>
+    <!-- Step B: submit work (name + title + url), shown after verification -->
+    <div id="submitStep" class="hidden">
+      <div class="session-bar">
+        <span id="sessionIdText"></span>
         <button class="link-btn" id="logoutBtn" data-i18n="logout">登出</button>
       </div>
 
-      <!-- Step 1: Login -->
-      <div class="card" id="loginCard">
-        <h2 data-i18n="step_login">① 驗證身份</h2>
-        <div id="loginError" class="notice error hidden"></div>
-        <label id="studentIdLabel" data-i18n="student_id">學號</label>
-        <input type="text" id="studentId" autocomplete="off" />
-        <label data-i18n="student_name">姓名</label>
-        <input type="text" id="studentName" autocomplete="off" />
-        <label data-i18n="upload_password">上傳密碼</label>
-        <input type="password" id="uploadPassword" autocomplete="off" />
+      <h2 data-i18n="step_submit">上傳我的作品</h2>
+      <div id="submitNotice" class="notice success hidden" data-i18n="submit_success"></div>
+
+      <label data-i18n="student_name">姓名</label>
+      <input type="text" id="studentName" autocomplete="off" />
+
+      <div class="type-tabs">
+        <div class="type-tab" data-type="text" data-i18n="type_text">文字</div>
+        <div class="type-tab active" data-type="url" data-i18n="type_url">網址</div>
+      </div>
+
+      <label data-i18n="title_label">作品標題（選填）</label>
+      <input type="text" id="workTitle" />
+
+      <div id="fieldText" class="hidden">
+        <label data-i18n="text_label">文字內容</label>
+        <textarea id="workText"></textarea>
+      </div>
+      <div id="fieldUrl">
+        <label data-i18n="url_label">作品網址</label>
+        <input type="url" id="workUrl" placeholder="https://" />
+      </div>
+
+      <div class="btn-row">
+        <button class="btn" id="submitWorkBtn" data-i18n="submit_btn">送出作業</button>
+      </div>
+
+      <div id="mySubmissionBlock" class="hidden" style="margin-top:20px;">
+        <h3 data-i18n="my_submission">我目前的作業</h3>
+        <div class="submission-preview" id="mySubmissionPreview"></div>
         <div class="btn-row">
-          <button class="btn" id="loginBtn" data-i18n="login_btn">驗證並進入</button>
+          <button class="btn danger" id="deleteSubmissionBtn" data-i18n="delete_submission_btn">刪除我的作業</button>
         </div>
       </div>
 
-      <!-- Step 2: Submit work -->
-      <div class="card hidden" id="submitCard">
-        <h2 data-i18n="step_submit">② 上傳我的作業</h2>
-        <div id="submitNotice" class="notice success hidden" data-i18n="submit_success"></div>
+      <!-- Step 3: peer review -->
+      <div class="card" id="reviewCard" style="margin-top:24px; box-shadow:none; border-color:var(--border);">
+        <h2 data-i18n="step_review">互評同學作業</h2>
+        <p class="subtitle" data-i18n="anonymous_note">為了讓大家安心互評，作者身份完全匿名。</p>
+        <div id="reviewNotReady" class="notice info hidden" data-i18n="review_not_ready"></div>
 
-        <div class="type-tabs">
-          <div class="type-tab active" data-type="text" data-i18n="type_text">文字</div>
-          <div class="type-tab" data-type="url" data-i18n="type_url">網址</div>
+        <div id="reviewProgressBlock" class="hidden">
+          <label data-i18n="review_progress" style="margin-top:0;">互評進度</label>
+          <div class="progress-bar"><div id="progressFill" style="width:0%"></div></div>
+          <p class="subtitle" id="progressText"></p>
         </div>
 
-        <label data-i18n="title_label">作品標題（選填）</label>
-        <input type="text" id="workTitle" />
-
-        <div id="fieldText">
-          <label data-i18n="text_label">文字內容</label>
-          <textarea id="workText"></textarea>
-        </div>
-        <div id="fieldUrl" class="hidden">
-          <label data-i18n="url_label">作品網址</label>
-          <input type="url" id="workUrl" placeholder="https://" />
-        </div>
-
-        <div class="btn-row">
-          <button class="btn" id="submitWorkBtn" data-i18n="submit_btn">送出作業</button>
-        </div>
-
-        <div id="mySubmissionBlock" class="hidden" style="margin-top:20px;">
-          <h3 data-i18n="my_submission">我目前的作業</h3>
-          <div class="submission-preview" id="mySubmissionPreview"></div>
-          <div class="btn-row">
-            <button class="btn danger" id="deleteSubmissionBtn" data-i18n="delete_submission_btn">刪除我的作業</button>
-          </div>
-        </div>
+        <div id="reviewList"></div>
       </div>
-
-    </div>
-  </aside>
-
-</div>
-
-<!-- Step 3: Peer review (full width, appears once logged in) -->
-<div class="wrap">
-  <div class="card hidden" id="reviewCard">
-    <h2 data-i18n="step_review">③ 互評同學作業</h2>
-    <p class="subtitle" data-i18n="anonymous_note">為了讓大家安心互評，作者身份完全匿名。</p>
-    <div id="reviewNotReady" class="notice info hidden" data-i18n="review_not_ready"></div>
-
-    <div id="reviewProgressBlock" class="hidden">
-      <label data-i18n="review_progress" style="margin-top:0;">互評進度</label>
-      <div class="progress-bar"><div id="progressFill" style="width:0%"></div></div>
-      <p class="subtitle" id="progressText"></p>
     </div>
 
-    <div id="reviewList"></div>
   </div>
 </div>
 

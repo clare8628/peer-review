@@ -13,7 +13,9 @@ INSERT OR IGNORE INTO settings (key, value) VALUES
   ('admin_password', 'clear6'),
   ('reviews_per_student', '4'),
   ('assignment_generated', '0'),
-  ('id_label', '學號');
+  ('id_label', '學號'),
+  ('course_goal', ''),
+  ('announcement', '');
 
 -- Students who have registered (student_id + name captured at upload)
 CREATE TABLE IF NOT EXISTS students (

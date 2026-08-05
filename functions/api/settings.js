@@ -12,5 +12,7 @@ export async function onRequestGet({ env }) {
     class_size: settings.class_size,
     reviews_per_student: settings.reviews_per_student,
     id_label: settings.id_label,
+    course_goal: settings.course_goal,
+    announcement: settings.announcement,
   });
 }

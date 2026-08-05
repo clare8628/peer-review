@@ -1,14 +1,50 @@
 const API = "/api";
 let session = JSON.parse(localStorage.getItem("session") || "null");
-let currentType = "text";
+let pendingPassword = null; // only held in memory, right after a fresh Step A verify
+let currentType = "url";
 
 const $ = (id) => document.getElementById(id);
+
+const QUOTES = {
+  zh: [
+    "偉大的作品源自於一次次的修改。",
+    "創意不是靈光一閃，而是持續累積的結果。",
+    "先完成，再完美。",
+    "每一次分享都是成長的開始。",
+    "做中學，錯中改。",
+    "你的作品，值得被看見。",
+    "行動勝過完美的計畫。",
+    "今天的練習，是明天的實力。",
+  ],
+  en: [
+    "Great work comes from revision after revision.",
+    "Creativity is accumulation, not a flash of luck.",
+    "Done is better than perfect.",
+    "Every share is the start of growth.",
+    "Learn by doing, improve by failing.",
+    "Your work deserves to be seen.",
+    "Action beats the perfect plan.",
+    "Today's practice is tomorrow's skill.",
+  ],
+};
+
+function pickQuote() {
+  const list = QUOTES[getLang()] || QUOTES.zh;
+  $("quoteText").textContent = list[Math.floor(Math.random() * list.length)];
+}
 
 let idLabelText = null;
 
 function applyIdLabel() {
   const el = $("studentIdLabel");
   if (el) el.textContent = idLabelText || t("student_id");
+}
+
+if ($("langToggle")) {
+  $("langToggle").addEventListener("click", () => {
+    applyIdLabel();
+    pickQuote();
+  });
 }
 
 async function loadCourseInfo() {
@@ -19,52 +55,79 @@ async function loadCourseInfo() {
     $("courseSub").textContent = data.semester || "";
     idLabelText = data.id_label && data.id_label.trim() ? data.id_label.trim() : null;
     applyIdLabel();
+    $("courseGoalText").textContent = data.course_goal || "—";
+    $("announcementText").textContent = data.announcement || "—";
   } catch (e) {
     /* non-fatal */
   }
 }
 
-if ($("langToggle")) {
-  $("langToggle").addEventListener("click", applyIdLabel);
+// ---------- Auth modal ----------
+function updateAuthButtonLabel() {
+  $("authButton").textContent = session && session.name ? session.name : t("student_login_btn");
 }
 
-function showStep(step) {
-  $("loginCard").classList.toggle("hidden", step !== "login");
-  $("submitCard").classList.toggle("hidden", step !== "main");
-  $("reviewCard").classList.toggle("hidden", step !== "main");
-  $("sessionBar").classList.toggle("hidden", step !== "main");
-  if (step === "main" && session) {
-    $("sessionName").textContent = session.name;
+function showPasswordStep() {
+  $("passwordStep").classList.remove("hidden");
+  $("submitStep").classList.add("hidden");
+}
+
+async function showSubmitStep() {
+  $("passwordStep").classList.add("hidden");
+  $("submitStep").classList.remove("hidden");
+  $("sessionIdText").textContent = `${idLabelText || t("student_id")}：${session.studentId}`;
+  $("studentName").value = session.name || "";
+  await loadMySubmission();
+  await loadAssignments();
+}
+
+function openModal() {
+  $("authModalOverlay").classList.remove("hidden");
+  if (session && session.studentId) {
+    showSubmitStep();
+  } else {
+    showPasswordStep();
   }
 }
 
-$("logoutBtn").addEventListener("click", () => {
-  session = null;
-  localStorage.removeItem("session");
-  $("uploadPassword").value = "";
-  $("studentId").value = "";
-  $("studentName").value = "";
-  showStep("login");
+function closeModal() {
+  $("authModalOverlay").classList.add("hidden");
+}
+
+$("authButton").addEventListener("click", openModal);
+$("authModalClose").addEventListener("click", closeModal);
+$("authModalOverlay").addEventListener("click", (e) => {
+  if (e.target.id === "authModalOverlay") closeModal();
 });
 
-// ---------- Login ----------
-$("loginBtn").addEventListener("click", async () => {
-  const uploadPassword = $("uploadPassword").value.trim();
+$("logoutBtn").addEventListener("click", () => {
+  session = null;
+  pendingPassword = null;
+  localStorage.removeItem("session");
+  $("studentId").value = "";
+  $("uploadPassword").value = "";
+  updateAuthButtonLabel();
+  closeModal();
+});
+
+// ---------- Step A: verify identity ----------
+$("verifyBtn").addEventListener("click", async () => {
   const studentId = $("studentId").value.trim();
-  const studentName = $("studentName").value.trim();
+  const uploadPassword = $("uploadPassword").value.trim();
   $("loginError").classList.add("hidden");
 
-  if (!uploadPassword || !studentId || !studentName) {
+  if (!studentId || !uploadPassword) {
     $("loginError").textContent = t("login_error");
     $("loginError").classList.remove("hidden");
     return;
   }
 
+  $("verifyBtn").disabled = true;
   try {
-    const res = await fetch(`${API}/login`, {
+    const res = await fetch(`${API}/verify-password`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ studentId, name: studentName, uploadPassword }),
+      body: JSON.stringify({ studentId, uploadPassword }),
     });
     const data = await res.json();
     if (!data.ok) {
@@ -72,22 +135,16 @@ $("loginBtn").addEventListener("click", async () => {
       $("loginError").classList.remove("hidden");
       return;
     }
-    session = { studentId: data.studentId, name: data.name };
-    localStorage.setItem("session", JSON.stringify(session));
-    afterLogin();
-  } catch (e) {
-    $("loginError").textContent = t("login_error");
-    $("loginError").classList.remove("hidden");
+    pendingPassword = uploadPassword;
+    session = { studentId: data.studentId, name: null };
+    $("uploadPassword").value = "";
+    await showSubmitStep();
+  } finally {
+    $("verifyBtn").disabled = false;
   }
 });
 
-async function afterLogin() {
-  showStep("main");
-  await loadMySubmission();
-  await loadAssignments();
-}
-
-// ---------- Submit work ----------
+// ---------- Step B: submit work ----------
 document.querySelectorAll(".type-tab").forEach((tab) => {
   tab.addEventListener("click", () => {
     document.querySelectorAll(".type-tab").forEach((t2) => t2.classList.remove("active"));
@@ -99,10 +156,13 @@ document.querySelectorAll(".type-tab").forEach((tab) => {
 });
 
 $("submitWorkBtn").addEventListener("click", async () => {
+  const name = $("studentName").value.trim();
   const title = $("workTitle").value.trim();
+  if (!name) return;
+
   const payload = {
     studentId: session.studentId,
-    name: session.name,
+    name,
     type: currentType,
     title,
   };
@@ -117,6 +177,14 @@ $("submitWorkBtn").addEventListener("click", async () => {
 
   $("submitWorkBtn").disabled = true;
   try {
+    if (pendingPassword) {
+      await fetch(`${API}/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ studentId: session.studentId, name, uploadPassword: pendingPassword }),
+      });
+      pendingPassword = null;
+    }
     const res = await fetch(`${API}/submissions`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -124,6 +192,9 @@ $("submitWorkBtn").addEventListener("click", async () => {
     });
     const data = await res.json();
     if (data.ok) {
+      session = { studentId: session.studentId, name };
+      localStorage.setItem("session", JSON.stringify(session));
+      updateAuthButtonLabel();
       $("submitNotice").classList.remove("hidden");
       await loadMySubmission();
       await loadGallery();
@@ -328,56 +399,87 @@ function setupThumbHoverScroll(img, wrap) {
   window.addEventListener("resize", recalc);
 }
 
+let galleryItems = [];
+let currentSort = "time";
+
+function sortItems(items, mode) {
+  const arr = items.slice();
+  if (mode === "id") {
+    arr.sort((a, b) =>
+      (a.studentId || "").localeCompare(b.studentId || "", undefined, { numeric: true })
+    );
+  } else if (mode === "stars") {
+    arr.sort((a, b) => (b.avgStars ?? -1) - (a.avgStars ?? -1));
+  } else {
+    arr.sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+  }
+  return arr;
+}
+
+document.querySelectorAll(".sort-tab").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".sort-tab").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    currentSort = btn.dataset.sort;
+    renderGallery();
+  });
+});
+
+function renderGallery() {
+  const items = sortItems(galleryItems, currentSort);
+  const grid = $("galleryGrid");
+  grid.innerHTML = "";
+  $("galleryEmpty").classList.toggle("hidden", items.length > 0);
+
+  items.forEach((item) => {
+    const safe = isSafeUrl(item.url);
+    const card = document.createElement(safe ? "a" : "div");
+    card.className = "gallery-card";
+    if (safe) {
+      card.href = item.url;
+      card.target = "_blank";
+      card.rel = "noopener";
+    }
+
+    const thumbWrap = document.createElement("div");
+    thumbWrap.className = "thumb-wrap";
+    if (safe) {
+      const img = document.createElement("img");
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.alt = item.title || t("untitled_work");
+      img.addEventListener("error", () => thumbWrap.classList.add("thumb-fallback"));
+      thumbWrap.appendChild(img);
+      loadThumbWithRetry(img, item.url);
+      setupThumbHoverScroll(img, thumbWrap);
+    } else {
+      thumbWrap.classList.add("thumb-fallback");
+    }
+    card.appendChild(thumbWrap);
+
+    const plaque = document.createElement("div");
+    plaque.className = "plaque";
+
+    const h = document.createElement("h3");
+    h.textContent = item.title || t("untitled_work");
+    plaque.appendChild(h);
+
+    const author = document.createElement("p");
+    author.className = "author";
+    author.textContent = item.studentName;
+    plaque.appendChild(author);
+
+    card.appendChild(plaque);
+    grid.appendChild(card);
+  });
+}
+
 async function loadGallery() {
   try {
     const res = await fetch(`${API}/gallery`);
     const data = await res.json();
-    const items = (data.ok && data.items) || [];
-    const grid = $("galleryGrid");
-    grid.innerHTML = "";
-    $("galleryEmpty").classList.toggle("hidden", items.length > 0);
-
-    items.forEach((item) => {
-      const safe = isSafeUrl(item.url);
-      const card = document.createElement(safe ? "a" : "div");
-      card.className = "gallery-card";
-      if (safe) {
-        card.href = item.url;
-        card.target = "_blank";
-        card.rel = "noopener";
-      }
-
-      const thumbWrap = document.createElement("div");
-      thumbWrap.className = "thumb-wrap";
-      if (safe) {
-        const img = document.createElement("img");
-        img.loading = "lazy";
-        img.decoding = "async";
-        img.alt = item.title || t("untitled_work");
-        img.addEventListener("error", () => thumbWrap.classList.add("thumb-fallback"));
-        thumbWrap.appendChild(img);
-        loadThumbWithRetry(img, item.url);
-        setupThumbHoverScroll(img, thumbWrap);
-      } else {
-        thumbWrap.classList.add("thumb-fallback");
-      }
-      card.appendChild(thumbWrap);
-
-      const body = document.createElement("div");
-      body.className = "card-body";
-
-      const h = document.createElement("h3");
-      h.textContent = item.title || t("untitled_work");
-      body.appendChild(h);
-
-      const author = document.createElement("p");
-      author.className = "author";
-      author.textContent = t("by_label").replace("%s", item.studentName);
-      body.appendChild(author);
-
-      card.appendChild(body);
-      grid.appendChild(card);
-    });
+    galleryItems = (data.ok && data.items) || [];
+    renderGallery();
   } catch (e) {
     /* non-fatal */
   }
@@ -386,10 +488,7 @@ async function loadGallery() {
 // ---------- Init ----------
 (async function init() {
   await loadCourseInfo();
+  pickQuote();
   await loadGallery();
-  if (session && session.studentId) {
-    afterLogin();
-  } else {
-    showStep("login");
-  }
+  updateAuthButtonLabel();
 })();

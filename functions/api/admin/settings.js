@@ -19,7 +19,12 @@ const ALLOWED_KEYS = [
   "admin_password",
   "reviews_per_student",
   "id_label",
+  "course_goal",
+  "announcement",
 ];
+
+// These may be intentionally cleared back to blank.
+const CLEARABLE_KEYS = new Set(["course_goal", "announcement"]);
 
 export async function onRequestPost({ request, env }) {
   if (!(await requireAdmin(request, env.DB))) return json({ ok: false }, 401);
@@ -27,7 +32,7 @@ export async function onRequestPost({ request, env }) {
 
   const statements = [];
   for (const key of ALLOWED_KEYS) {
-    if (body[key] !== undefined && body[key] !== "") {
+    if (body[key] !== undefined && (body[key] !== "" || CLEARABLE_KEYS.has(key))) {
       statements.push(
         env.DB.prepare("UPDATE settings SET value = ? WHERE key = ?").bind(
           String(body[key]),
