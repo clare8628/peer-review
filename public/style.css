@@ -511,6 +511,58 @@ table.stats-table th { color: var(--text-muted); font-weight: 600; }
   gap: 0 16px;
 }
 
+.wrap.wide { max-width: 1400px; }
+
+.dashboard {
+  display: flex;
+  align-items: flex-start;
+}
+
+.dashboard-left {
+  flex: 0 0 30%;
+  min-width: 280px;
+  display: flex;
+  flex-direction: column;
+}
+
+.dashboard-right {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+.dashboard-resizer {
+  flex: 0 0 auto;
+  width: 17px;
+  margin: 0 -8px;
+  cursor: col-resize;
+  align-self: stretch;
+  position: relative;
+  z-index: 1;
+}
+.dashboard-resizer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--border);
+  transform: translateX(-50%);
+  transition: background 0.15s;
+}
+.dashboard-resizer:hover::after,
+.dashboard-resizer.dragging::after {
+  background: var(--primary);
+}
+
+@media (max-width: 900px) {
+  .dashboard { flex-direction: column; }
+  .dashboard-left { flex-basis: auto !important; width: 100%; min-width: 0; }
+  .dashboard-right { width: 100%; }
+  .dashboard-resizer { display: none; }
+}
+
 @media (max-width: 640px) {
   .settings-grid { grid-template-columns: 1fr; }
   header.top { padding: 12px; }

@@ -59,9 +59,8 @@ let lastSubmissionCount = 0;
 
 async function enterDashboard() {
   $("adminLoginCard").classList.add("hidden");
-  $("settingsCard").classList.remove("hidden");
-  $("assignCard").classList.remove("hidden");
-  $("statsCard").classList.remove("hidden");
+  $("mainWrap").classList.add("wide");
+  $("dashboard").classList.remove("hidden");
   $("logoutBtn").classList.remove("hidden");
   await loadStats();
   await loadSettings();
@@ -274,6 +273,48 @@ function escapeHtml(str) {
   div.textContent = str || "";
   return div.innerHTML;
 }
+
+(function setupDashboardResizer() {
+  const container = $("dashboard");
+  const left = $("dashboardLeft");
+  const resizer = $("dashboardResizer");
+  if (!container || !left || !resizer) return;
+
+  const STORAGE_KEY = "adminDashboardLeftPct";
+  const MIN_PCT = 20;
+  const MAX_PCT = 50;
+
+  function applyPct(pct) {
+    left.style.flexBasis = pct + "%";
+  }
+
+  const saved = parseFloat(localStorage.getItem(STORAGE_KEY));
+  applyPct(saved >= MIN_PCT && saved <= MAX_PCT ? saved : 30);
+
+  let dragging = false;
+
+  resizer.addEventListener("mousedown", (e) => {
+    dragging = true;
+    resizer.classList.add("dragging");
+    document.body.style.userSelect = "none";
+    e.preventDefault();
+  });
+
+  document.addEventListener("mousemove", (e) => {
+    if (!dragging) return;
+    const rect = container.getBoundingClientRect();
+    const pct = Math.min(MAX_PCT, Math.max(MIN_PCT, ((e.clientX - rect.left) / rect.width) * 100));
+    applyPct(pct);
+  });
+
+  document.addEventListener("mouseup", () => {
+    if (!dragging) return;
+    dragging = false;
+    resizer.classList.remove("dragging");
+    document.body.style.userSelect = "";
+    localStorage.setItem(STORAGE_KEY, parseFloat(left.style.flexBasis));
+  });
+})();
 
 (async function init() {
   await loadCourseInfo();

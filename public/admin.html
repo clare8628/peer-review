@@ -22,7 +22,7 @@
   </div>
 </header>
 
-<div class="wrap">
+<div class="wrap" id="mainWrap">
 
   <!-- Admin login -->
   <div class="card" id="adminLoginCard">
@@ -41,85 +41,100 @@
     <p class="subtitle" style="margin-top:14px;"><a href="/">← 回學生頁面</a></p>
   </div>
 
-  <!-- Settings -->
-  <div class="card hidden" id="settingsCard">
-    <h2>課程設定</h2>
-    <div id="settingsSaved" class="notice success hidden">已儲存！</div>
-    <div class="settings-grid">
-      <div>
-        <label>學期</label>
-        <input type="text" id="setSemester" />
-        <label>課程名稱</label>
-        <input type="text" id="setCourseName" />
-        <label>班級人數</label>
-        <input type="text" id="setClassSize" />
-        <label>分組模式</label>
-        <select id="setIdLabel">
-          <option value="學號">學號模式（不分組）</option>
-          <option value="組別">組別模式（全班分組）</option>
-        </select>
-        <label>課程目標</label>
-        <textarea id="setCourseGoal" style="min-height:70px;"></textarea>
-      </div>
-      <div>
-        <label>上傳密碼（給學生）</label>
-        <div class="password-wrap">
-          <input type="password" id="setUploadPassword" />
-          <button type="button" class="eye-toggle" data-target="setUploadPassword" aria-label="toggle password visibility">👁</button>
-        </div>
-        <label>教師帳號</label>
-        <input type="text" id="setAdminUsername" />
-        <label>教師密碼</label>
-        <div class="password-wrap">
-          <input type="password" id="setAdminPassword" />
-          <button type="button" class="eye-toggle" data-target="setAdminPassword" aria-label="toggle password visibility">👁</button>
-        </div>
-        <label>每組需互評份數</label>
-        <input type="text" id="setReviewsPerStudent" placeholder="留空 = 目前作品數－1" />
-        <label>課程公告</label>
-        <textarea id="setAnnouncement" style="min-height:70px;"></textarea>
-      </div>
-    </div>
-    <div class="btn-row">
-      <button class="btn" id="saveSettingsBtn">儲存設定</button>
-    </div>
-  </div>
+  <!-- Dashboard -->
+  <div class="dashboard hidden" id="dashboard">
 
-  <!-- Assignment generation -->
-  <div class="card hidden" id="assignCard">
-    <h2>互評分配</h2>
-    <p class="subtitle">目前已有 <span id="submissionCount">0</span> 份作業。點擊下方按鈕，系統會自動隨機分配互評名單（已分配過的學生不會重複分配，適合分批執行）。</p>
-    <div id="assignNotice" class="notice success hidden"></div>
-    <div class="btn-row">
-      <button class="btn" id="generateBtn">產生 / 更新互評分配</button>
-    </div>
-    <div style="margin-top:16px;">
-      <label>互評完成進度</label>
-      <div class="progress-bar"><div id="assignProgressFill" style="width:0%"></div></div>
-      <p class="subtitle" id="assignProgressText"></p>
-    </div>
-  </div>
+    <div class="dashboard-left" id="dashboardLeft">
 
-  <!-- Stats -->
-  <div class="card hidden" id="statsCard">
-    <h2>成績與回饋統計</h2>
-    <div style="overflow-x:auto;">
-      <table class="stats-table" id="statsTable">
-        <thead>
-          <tr>
-            <th id="statsIdHeader">學號</th>
-            <th id="statsNameHeader">姓名</th>
-            <th>類型</th>
-            <th>標題</th>
-            <th>平均星等</th>
-            <th>已收評論數</th>
-            <th>留言</th>
-            <th>操作</th>
-          </tr>
-        </thead>
-        <tbody id="statsBody"></tbody>
-      </table>
+      <!-- Settings -->
+      <div class="card" id="settingsCard">
+        <h2>課程設定</h2>
+        <div id="settingsSaved" class="notice success hidden">已儲存！</div>
+        <div class="settings-grid">
+          <div>
+            <label>學期</label>
+            <input type="text" id="setSemester" />
+            <label>課程名稱</label>
+            <input type="text" id="setCourseName" />
+            <label>班級人數</label>
+            <input type="text" id="setClassSize" />
+            <label>分組模式</label>
+            <select id="setIdLabel">
+              <option value="學號">學號模式（不分組）</option>
+              <option value="組別">組別模式（全班分組）</option>
+            </select>
+            <label>課程目標</label>
+            <textarea id="setCourseGoal" style="min-height:70px;"></textarea>
+          </div>
+          <div>
+            <label>上傳密碼（給學生）</label>
+            <div class="password-wrap">
+              <input type="password" id="setUploadPassword" />
+              <button type="button" class="eye-toggle" data-target="setUploadPassword" aria-label="toggle password visibility">👁</button>
+            </div>
+            <label>教師帳號</label>
+            <input type="text" id="setAdminUsername" />
+            <label>教師密碼</label>
+            <div class="password-wrap">
+              <input type="password" id="setAdminPassword" />
+              <button type="button" class="eye-toggle" data-target="setAdminPassword" aria-label="toggle password visibility">👁</button>
+            </div>
+            <label>每組需互評份數</label>
+            <input type="text" id="setReviewsPerStudent" placeholder="留空 = 目前作品數－1" />
+            <label>課程公告</label>
+            <textarea id="setAnnouncement" style="min-height:70px;"></textarea>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="saveSettingsBtn">儲存設定</button>
+        </div>
+      </div>
+
+      <!-- Assignment generation -->
+      <div class="card" id="assignCard">
+        <h2>互評分配</h2>
+        <p class="subtitle">目前已有 <span id="submissionCount">0</span> 份作業。點擊下方按鈕，系統會自動隨機分配互評名單（已分配過的學生不會重複分配，適合分批執行）。</p>
+        <div id="assignNotice" class="notice success hidden"></div>
+        <div class="btn-row">
+          <button class="btn" id="generateBtn">產生 / 更新互評分配</button>
+        </div>
+        <div style="margin-top:16px;">
+          <label>互評完成進度</label>
+          <div class="progress-bar"><div id="assignProgressFill" style="width:0%"></div></div>
+          <p class="subtitle" id="assignProgressText"></p>
+        </div>
+      </div>
+
     </div>
+
+    <div class="dashboard-resizer" id="dashboardResizer"></div>
+
+    <div class="dashboard-right" id="dashboardRight">
+
+      <!-- Stats -->
+      <div class="card" id="statsCard">
+        <h2>成績與回饋統計</h2>
+        <div style="overflow-x:auto;">
+          <table class="stats-table" id="statsTable">
+            <thead>
+              <tr>
+                <th id="statsIdHeader">學號</th>
+                <th id="statsNameHeader">姓名</th>
+                <th>類型</th>
+                <th>標題</th>
+                <th>平均星等</th>
+                <th>已收評論數</th>
+                <th>留言</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="statsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+
   </div>
 
 </div>
