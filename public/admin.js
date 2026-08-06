@@ -118,6 +118,7 @@ $("saveSettingsBtn").addEventListener("click", async () => {
     $("settingsSaved").classList.remove("hidden");
     setTimeout(() => $("settingsSaved").classList.add("hidden"), 2500);
     loadCourseInfo();
+    loadSettings();
   }
 });
 
