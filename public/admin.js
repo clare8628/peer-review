@@ -195,7 +195,12 @@ async function loadStats() {
     editBtn.className = "link-btn";
     editBtn.textContent = "編輯";
     editBtn.addEventListener("click", async () => {
-      const newName = prompt("編輯姓名", item.studentName || "");
+      const idLabel = $("statsIdHeader").textContent || "識別碼";
+      const newStudentId = prompt(`編輯${idLabel}`, item.studentId || "");
+      if (newStudentId === null || !newStudentId.trim()) return;
+
+      const nameLabel = $("statsNameHeader").textContent || "姓名";
+      const newName = prompt(`編輯${nameLabel}`, item.studentName || "");
       if (newName === null || !newName.trim()) return;
 
       let newType = prompt("編輯類型（輸入 text 或 url）", item.type);
@@ -217,11 +222,12 @@ async function loadStats() {
 
       editBtn.disabled = true;
       try {
-        const res = await fetch(`${API}/submissions`, {
+        const res = await fetch(`${API}/admin/submissions`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: authHeaders(),
           body: JSON.stringify({
-            studentId: item.studentId,
+            id: item.submissionId,
+            studentId: newStudentId.trim(),
             name: newName.trim(),
             type: newType,
             title: newTitle.trim(),
@@ -229,7 +235,13 @@ async function loadStats() {
           }),
         });
         const data = await res.json();
-        if (data.ok) await loadStats();
+        if (data.ok) {
+          await loadStats();
+        } else if (data.error === "duplicate_id") {
+          alert(`${idLabel}「${newStudentId.trim()}」已被其他作業使用，請改用其他值。`);
+        } else {
+          alert("儲存失敗，請稍後再試。");
+        }
       } finally {
         editBtn.disabled = false;
       }
