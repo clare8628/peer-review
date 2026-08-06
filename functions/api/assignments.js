@@ -14,12 +14,15 @@ export async function onRequestGet({ request, env }) {
     return json({ ok: true, generated: false, items: [] });
   }
 
+  // The self-exclusion also happens at generation time, but this filter is
+  // a defensive backstop so a reviewer is never shown their own group's
+  // submission even if an assignment row somehow ended up self-referential.
   const { results } = await env.DB.prepare(
     `SELECT a.id as assignment_id, a.completed, s.id as submission_id,
             s.type, s.content, s.title
      FROM assignments a
      JOIN submissions s ON s.id = a.submission_id
-     WHERE a.reviewer_student_id = ?
+     WHERE a.reviewer_student_id = ? AND s.student_id != a.reviewer_student_id
      ORDER BY a.completed ASC, a.id ASC`
   )
     .bind(studentId)

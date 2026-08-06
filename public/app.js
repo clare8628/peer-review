@@ -46,10 +46,12 @@ const QUOTES = {
 
 let quoteIndex = null;
 
+// Always shows the Chinese quote with its English translation beneath it,
+// regardless of the site's language toggle — picked fresh on every load.
 function pickQuote() {
-  const list = QUOTES[getLang()] || QUOTES.zh;
-  if (quoteIndex === null) quoteIndex = Math.floor(Math.random() * list.length);
-  $("quoteText").textContent = list[quoteIndex % list.length];
+  if (quoteIndex === null) quoteIndex = Math.floor(Math.random() * QUOTES.zh.length);
+  $("quoteTextZh").textContent = QUOTES.zh[quoteIndex];
+  $("quoteTextEn").textContent = QUOTES.en[quoteIndex];
 }
 
 let idLabelText = null;
@@ -66,7 +68,6 @@ document.querySelectorAll(".lang-tab").forEach((btn) => {
     // getLang() below already reflects the new language.
     setTimeout(() => {
       applyIdLabel();
-      pickQuote();
     }, 0);
   });
 });

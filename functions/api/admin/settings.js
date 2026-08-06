@@ -24,7 +24,7 @@ const ALLOWED_KEYS = [
 ];
 
 // These may be intentionally cleared back to blank.
-const CLEARABLE_KEYS = new Set(["course_goal", "announcement"]);
+const CLEARABLE_KEYS = new Set(["course_goal", "announcement", "reviews_per_student"]);
 
 export async function onRequestPost({ request, env }) {
   if (!(await requireAdmin(request, env.DB))) return json({ ok: false }, 401);

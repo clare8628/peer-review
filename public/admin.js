@@ -55,14 +55,16 @@ $("logoutBtn").addEventListener("click", () => {
   location.reload();
 });
 
+let lastSubmissionCount = 0;
+
 async function enterDashboard() {
   $("adminLoginCard").classList.add("hidden");
   $("settingsCard").classList.remove("hidden");
   $("assignCard").classList.remove("hidden");
   $("statsCard").classList.remove("hidden");
   $("logoutBtn").classList.remove("hidden");
-  await loadSettings();
   await loadStats();
+  await loadSettings();
 }
 
 async function loadSettings() {
@@ -76,7 +78,11 @@ async function loadSettings() {
   $("setUploadPassword").value = s.upload_password || "";
   $("setAdminUsername").value = s.admin_username || "";
   $("setAdminPassword").value = s.admin_password || "";
+  // Leave the field itself empty when unset, so saving other settings
+  // doesn't accidentally lock in a fixed number — just show what "auto"
+  // currently computes to (submission count minus one) as a placeholder.
   $("setReviewsPerStudent").value = s.reviews_per_student || "";
+  $("setReviewsPerStudent").placeholder = `留空 = 自動 (${Math.max(1, lastSubmissionCount - 1)})`;
   $("setIdLabel").value = s.id_label || "";
   $("statsIdHeader").textContent = s.id_label || "學號";
   $("setCourseGoal").value = s.course_goal || "";
@@ -141,6 +147,7 @@ async function loadStats() {
   const data = await res.json();
   if (!data.ok) return;
 
+  lastSubmissionCount = data.submissionCount || 0;
   $("submissionCount").textContent = data.submissionCount;
   const pct = data.totalAssignments ? Math.round((data.completedAssignments / data.totalAssignments) * 100) : 0;
   $("assignProgressFill").style.width = pct + "%";
@@ -186,13 +193,26 @@ async function loadStats() {
     editBtn.className = "link-btn";
     editBtn.textContent = "編輯";
     editBtn.addEventListener("click", async () => {
+      const newName = prompt("編輯姓名", item.studentName || "");
+      if (newName === null || !newName.trim()) return;
+
+      let newType = prompt("編輯類型（輸入 text 或 url）", item.type);
+      if (newType === null) return;
+      newType = newType.trim().toLowerCase();
+      if (!["text", "url"].includes(newType)) {
+        alert("類型只能是 text 或 url");
+        return;
+      }
+
       const newTitle = prompt("編輯標題", item.title || "");
       if (newTitle === null || !newTitle.trim()) return;
+
       const newContent = prompt(
-        item.type === "url" ? "編輯網址" : "編輯文字內容",
+        newType === "url" ? "編輯網址" : "編輯文字內容",
         item.content || ""
       );
       if (newContent === null || !newContent.trim()) return;
+
       editBtn.disabled = true;
       try {
         const res = await fetch(`${API}/submissions`, {
@@ -200,8 +220,8 @@ async function loadStats() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             studentId: item.studentId,
-            name: item.studentName,
-            type: item.type,
+            name: newName.trim(),
+            type: newType,
             title: newTitle.trim(),
             content: newContent.trim(),
           }),

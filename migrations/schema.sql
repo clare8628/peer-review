@@ -11,11 +11,16 @@ INSERT OR IGNORE INTO settings (key, value) VALUES
   ('upload_password', 'design2026'),
   ('admin_username', 'clare'),
   ('admin_password', 'clear6'),
-  ('reviews_per_student', '4'),
+  ('reviews_per_student', ''),
   ('assignment_generated', '0'),
   ('id_label', '學號'),
   ('course_goal', ''),
   ('announcement', '');
+
+-- If reviews_per_student was still at its old hardcoded default, reset it
+-- to "" (auto: current submission count minus one) rather than a fixed 4.
+-- A teacher who intentionally set a different number is unaffected.
+UPDATE settings SET value = '' WHERE key = 'reviews_per_student' AND value = '4';
 
 -- Students who have registered (student_id + name captured at upload)
 CREATE TABLE IF NOT EXISTS students (

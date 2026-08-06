@@ -71,8 +71,8 @@
           <input type="password" id="setAdminPassword" />
           <button type="button" class="eye-toggle" data-target="setAdminPassword" aria-label="toggle password visibility">👁</button>
         </div>
-        <label>每人需互評份數</label>
-        <input type="text" id="setReviewsPerStudent" />
+        <label>每組需互評份數</label>
+        <input type="text" id="setReviewsPerStudent" placeholder="留空 = 目前作品數－1" />
         <label>課程公告</label>
         <textarea id="setAnnouncement" style="min-height:70px;"></textarea>
       </div>
@@ -111,7 +111,7 @@
             <th>平均星等</th>
             <th>已收評論數</th>
             <th>留言</th>
-            <th></th>
+            <th>操作</th>
           </tr>
         </thead>
         <tbody id="statsBody"></tbody>

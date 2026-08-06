@@ -10,7 +10,6 @@ export async function onRequestPost({ request, env }) {
   if (!(await requireAdmin(request, env.DB))) return json({ ok: false }, 401);
 
   const settings = await getSettings(env.DB);
-  const N = Math.max(1, Number(settings.reviews_per_student || 4));
 
   const { results: submissions } = await env.DB.prepare(
     "SELECT id, student_id FROM submissions"
@@ -19,6 +18,14 @@ export async function onRequestPost({ request, env }) {
   if (submissions.length < 2) {
     return json({ ok: false, error: "not_enough_submissions" }, 400);
   }
+
+  // Teacher's manual value always wins; otherwise default to "everyone
+  // reviews everyone else" (current submission count minus one).
+  const configured = Number(settings.reviews_per_student);
+  const N =
+    Number.isFinite(configured) && configured > 0
+      ? configured
+      : Math.max(1, submissions.length - 1);
 
   const { results: existing } = await env.DB.prepare(
     "SELECT DISTINCT reviewer_student_id FROM assignments"
