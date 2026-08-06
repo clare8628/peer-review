@@ -53,8 +53,11 @@
         <input type="text" id="setCourseName" />
         <label>班級人數</label>
         <input type="text" id="setClassSize" />
-        <label>識別碼欄位名稱（例如：學號、組別）</label>
-        <input type="text" id="setIdLabel" placeholder="學號" />
+        <label>分組模式</label>
+        <select id="setIdLabel">
+          <option value="學號">學號模式（不分組）</option>
+          <option value="組別">組別模式（全班分組）</option>
+        </select>
         <label>課程目標</label>
         <textarea id="setCourseGoal" style="min-height:70px;"></textarea>
       </div>
@@ -105,7 +108,7 @@
         <thead>
           <tr>
             <th id="statsIdHeader">學號</th>
-            <th>姓名</th>
+            <th id="statsNameHeader">姓名</th>
             <th>類型</th>
             <th>標題</th>
             <th>平均星等</th>

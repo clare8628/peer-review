@@ -83,8 +83,10 @@ async function loadSettings() {
   // currently computes to (submission count minus one) as a placeholder.
   $("setReviewsPerStudent").value = s.reviews_per_student || "";
   $("setReviewsPerStudent").placeholder = `留空 = 自動 (${Math.max(1, lastSubmissionCount - 1)})`;
-  $("setIdLabel").value = s.id_label || "";
-  $("statsIdHeader").textContent = s.id_label || "學號";
+  const idLabel = s.id_label || "學號";
+  $("setIdLabel").value = idLabel;
+  $("statsIdHeader").textContent = idLabel;
+  $("statsNameHeader").textContent = idLabel === "組別" ? "組員" : "姓名";
   $("setCourseGoal").value = s.course_goal || "";
   $("setAnnouncement").value = s.announcement || "";
 }
