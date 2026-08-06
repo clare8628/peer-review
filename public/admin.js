@@ -19,6 +19,16 @@ async function loadCourseInfo() {
   } catch (e) {}
 }
 
+document.querySelectorAll(".eye-toggle").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const input = $(btn.dataset.target);
+    if (!input) return;
+    const reveal = input.type === "password";
+    input.type = reveal ? "text" : "password";
+    btn.textContent = reveal ? "🙈" : "👁";
+  });
+});
+
 $("adminLoginBtn").addEventListener("click", async () => {
   const user = $("adminUsername").value.trim();
   const pw = $("adminPassword").value.trim();

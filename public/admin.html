@@ -13,8 +13,11 @@
     <h1>教師後台</h1>
     <p id="courseSub"></p>
   </div>
-  <div style="display:flex; gap:8px;">
-    <button class="lang-toggle" id="langToggle">EN</button>
+  <div style="display:flex; gap:8px; align-items:center;">
+    <div class="lang-group">
+      <button class="lang-tab" data-lang="zh">中文</button>
+      <button class="lang-tab" data-lang="en">EN</button>
+    </div>
     <button class="lang-toggle hidden" id="logoutBtn">登出</button>
   </div>
 </header>
@@ -28,7 +31,10 @@
     <label>帳號</label>
     <input type="text" id="adminUsername" autocomplete="off" />
     <label>密碼</label>
-    <input type="password" id="adminPassword" autocomplete="off" />
+    <div class="password-wrap">
+      <input type="password" id="adminPassword" autocomplete="off" />
+      <button type="button" class="eye-toggle" data-target="adminPassword" aria-label="toggle password visibility">👁</button>
+    </div>
     <div class="btn-row">
       <button class="btn" id="adminLoginBtn">登入</button>
     </div>
@@ -54,11 +60,17 @@
       </div>
       <div>
         <label>上傳密碼（給學生）</label>
-        <input type="text" id="setUploadPassword" />
+        <div class="password-wrap">
+          <input type="password" id="setUploadPassword" />
+          <button type="button" class="eye-toggle" data-target="setUploadPassword" aria-label="toggle password visibility">👁</button>
+        </div>
         <label>教師帳號</label>
         <input type="text" id="setAdminUsername" />
         <label>教師密碼</label>
-        <input type="text" id="setAdminPassword" />
+        <div class="password-wrap">
+          <input type="password" id="setAdminPassword" />
+          <button type="button" class="eye-toggle" data-target="setAdminPassword" aria-label="toggle password visibility">👁</button>
+        </div>
         <label>每人需互評份數</label>
         <input type="text" id="setReviewsPerStudent" />
         <label>課程公告</label>

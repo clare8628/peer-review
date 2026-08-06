@@ -8,29 +8,30 @@
 </head>
 <body>
 
-<!-- Layer 1: top bar — identity, sorting -->
+<!-- Layer 1: top bar — student login (centered), language, teacher login -->
 <header class="top">
   <div class="title-block">
     <h1 id="courseTitle">作業同儕互評平台</h1>
     <p id="courseSub"></p>
   </div>
-  <div class="top-actions">
-    <button class="lang-toggle" id="langToggle">EN</button>
+  <div class="header-center">
     <button class="lang-toggle" id="authButton" data-i18n="student_login_btn">學生登入</button>
     <button class="lang-toggle hidden" id="headerLogoutBtn" data-i18n="logout">登出</button>
+  </div>
+  <div class="top-actions">
+    <div class="lang-group">
+      <button class="lang-tab" data-lang="zh">中文</button>
+      <button class="lang-tab" data-lang="en">EN</button>
+    </div>
     <a class="lang-toggle" href="/admin.html" data-i18n="teacher_login">教師登入</a>
   </div>
 </header>
 
-<!-- Layer 2: course goal / motivational quote / announcement -->
+<!-- Layer 2: course goal / announcement -->
 <section class="info-band">
   <div class="info-card">
     <h4 data-i18n="course_goal_label">課程目標</h4>
     <p id="courseGoalText"></p>
-  </div>
-  <div class="info-card">
-    <h4 data-i18n="quote_label">今日一句</h4>
-    <p id="quoteText"></p>
   </div>
   <div class="info-card">
     <h4 data-i18n="announcement_label">課程公告</h4>
@@ -38,7 +39,12 @@
   </div>
 </section>
 
-<!-- Layer 3: gallery — the main event -->
+<!-- Layer 3: motivational quote, fresh on every page load -->
+<section class="quote-band">
+  <p id="quoteText"></p>
+</section>
+
+<!-- Layer 4: gallery — the main event -->
 <main class="gallery-main">
   <div class="sort-group" id="sortGroup">
     <button class="sort-tab active" data-sort="time" data-i18n="sort_time">依時間</button>

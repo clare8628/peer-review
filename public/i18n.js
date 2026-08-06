@@ -42,7 +42,6 @@ const I18N = {
     sort_id: "依學號",
     sort_stars: "依星等",
     course_goal_label: "課程目標",
-    quote_label: "今日一句",
     announcement_label: "課程公告",
   },
   en: {
@@ -88,7 +87,6 @@ const I18N = {
     sort_id: "By ID",
     sort_stars: "By rating",
     course_goal_label: "Course Goal",
-    quote_label: "Quote of the Visit",
     announcement_label: "Announcements",
   },
 };
@@ -116,16 +114,14 @@ function applyI18n() {
   document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
     el.placeholder = t(el.getAttribute("data-i18n-placeholder"));
   });
-  const toggle = document.getElementById("langToggle");
-  if (toggle) toggle.textContent = lang === "zh" ? "EN" : "中文";
+  document.querySelectorAll(".lang-tab").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.lang === lang);
+  });
 }
 
 document.addEventListener("DOMContentLoaded", () => {
   applyI18n();
-  const toggle = document.getElementById("langToggle");
-  if (toggle) {
-    toggle.addEventListener("click", () => {
-      setLang(getLang() === "zh" ? "en" : "zh");
-    });
-  }
+  document.querySelectorAll(".lang-tab").forEach((btn) => {
+    btn.addEventListener("click", () => setLang(btn.dataset.lang));
+  });
 });

@@ -5,6 +5,8 @@ let currentType = "url";
 
 const $ = (id) => document.getElementById(id);
 
+// Indices line up between zh/en so a language switch re-renders the same
+// quote in the other language instead of jumping to a different one.
 const QUOTES = {
   zh: [
     "偉大的作品源自於一次次的修改。",
@@ -15,6 +17,13 @@ const QUOTES = {
     "你的作品，值得被看見。",
     "行動勝過完美的計畫。",
     "今天的練習，是明天的實力。",
+    "河流因為繞過石頭，才找到了海。",
+    "種一棵樹最好的時間是十年前，其次是現在。",
+    "凡是能被想像的，終將能被實現。",
+    "不是因為看見希望才堅持，是堅持了才看見希望。",
+    "慢慢來，比較快。",
+    "真正的學習，發生在舒適圈之外。",
+    "作品是思考留下的痕跡。",
   ],
   en: [
     "Great work comes from revision after revision.",
@@ -25,12 +34,22 @@ const QUOTES = {
     "Your work deserves to be seen.",
     "Action beats the perfect plan.",
     "Today's practice is tomorrow's skill.",
+    "A river finds the sea by bending around every stone.",
+    "The best time to plant a tree was ten years ago; the next best time is now.",
+    "Whatever can be imagined can eventually be built.",
+    "It's not hope that keeps you going — it's going that reveals the hope.",
+    "Slow is smooth, and smooth is fast.",
+    "Real learning happens just outside the comfort zone.",
+    "A body of work is the visible trace of thought.",
   ],
 };
 
+let quoteIndex = null;
+
 function pickQuote() {
   const list = QUOTES[getLang()] || QUOTES.zh;
-  $("quoteText").textContent = list[Math.floor(Math.random() * list.length)];
+  if (quoteIndex === null) quoteIndex = Math.floor(Math.random() * list.length);
+  $("quoteText").textContent = list[quoteIndex % list.length];
 }
 
 let idLabelText = null;
@@ -40,12 +59,17 @@ function applyIdLabel() {
   if (el) el.textContent = idLabelText || t("student_id");
 }
 
-if ($("langToggle")) {
-  $("langToggle").addEventListener("click", () => {
-    applyIdLabel();
-    pickQuote();
+document.querySelectorAll(".lang-tab").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    // i18n.js's own click handler (registered on DOMContentLoaded, so it
+    // runs after this one) calls setLang() — defer to the next tick so
+    // getLang() below already reflects the new language.
+    setTimeout(() => {
+      applyIdLabel();
+      pickQuote();
+    }, 0);
   });
-}
+});
 
 async function loadCourseInfo() {
   try {
@@ -480,6 +504,13 @@ function renderGallery() {
     author.className = "author";
     author.textContent = item.studentName;
     plaque.appendChild(author);
+
+    if (item.avgStars !== null && item.avgStars !== undefined) {
+      const rating = document.createElement("p");
+      rating.className = "rating";
+      rating.textContent = `★ ${item.avgStars.toFixed(1)}`;
+      plaque.appendChild(rating);
+    }
 
     card.appendChild(plaque);
     grid.appendChild(card);
