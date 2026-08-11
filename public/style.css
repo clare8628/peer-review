@@ -124,6 +124,30 @@ header.top .title-block p {
 .sort-tab.active { background: var(--primary); color: #fff; }
 .sort-tab:hover:not(.active) { color: var(--text); }
 
+.grouping-toggle-wrap {
+  display: inline-flex;
+  gap: 4px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px;
+}
+.grouping-toggle-btn {
+  border: none;
+  background: none;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  color: var(--text-muted);
+}
+.grouping-toggle-btn.active {
+  background: var(--primary);
+  color: #fff;
+}
+.grouping-toggle-btn:hover:not(.active) {
+  color: var(--text);
+}
+
 .lang-toggle {
   border: 1px solid var(--border);
   background: var(--surface);

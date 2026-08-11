@@ -15,7 +15,15 @@ export async function onRequestGet({ request, env }) {
   }
 
   const settings = await getCourseSettings(env.DB, courseId);
-  return json({ ok: true, settings });
+
+  // Get semester name
+  const courseData = await env.DB.prepare(
+    "SELECT c.semester_id, s.name FROM courses c LEFT JOIN semesters s ON c.semester_id = s.id WHERE c.id = ?"
+  ).bind(courseId).first();
+
+  const semester = courseData?.name || "";
+
+  return json({ ok: true, settings, semester });
 }
 
 const ALLOWED_KEYS = [

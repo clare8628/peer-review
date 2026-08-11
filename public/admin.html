@@ -92,10 +92,10 @@
             <label>班級人數</label>
             <input type="text" id="setClassSize" />
             <label>分組模式</label>
-            <select id="setIdLabel">
-              <option value="學號">學號模式（不分組）</option>
-              <option value="組別">組別模式（全班分組）</option>
-            </select>
+            <div class="grouping-toggle-wrap">
+              <button type="button" class="grouping-toggle-btn active" data-value="學號">不分組（學號）</button>
+              <button type="button" class="grouping-toggle-btn" data-value="組別">全班分組（組別）</button>
+            </div>
             <label>課程目標</label>
             <textarea id="setCourseGoal" style="min-height:70px;"></textarea>
           </div>

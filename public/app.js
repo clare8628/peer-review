@@ -544,4 +544,19 @@ async function loadGallery() {
   pickQuote();
   await loadGallery();
   updateAuthButtonLabel();
+
+  // Periodically sync grouping setting from backend
+  setInterval(async () => {
+    try {
+      const res = await fetch(`${API}/settings`);
+      const data = await res.json();
+      const newIdLabel = data.id_label && data.id_label.trim() ? data.id_label.trim() : null;
+      if (newIdLabel !== idLabelText) {
+        idLabelText = newIdLabel;
+        applySortIdLabel();
+      }
+    } catch (e) {
+      /* non-fatal */
+    }
+  }, 10000); // Check every 10 seconds
 })();

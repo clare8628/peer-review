@@ -227,6 +227,23 @@ async function showCourseSelector() {
   });
 }
 
+function setGroupingToggle(value) {
+  document.querySelectorAll(".grouping-toggle-btn").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.value === value);
+  });
+}
+
+function getGroupingToggle() {
+  const active = document.querySelector(".grouping-toggle-btn.active");
+  return active ? active.dataset.value : "學號";
+}
+
+document.querySelectorAll(".grouping-toggle-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    setGroupingToggle(btn.dataset.value);
+  });
+});
+
 async function enterDashboard() {
   $("courseSelectorCard").style.display = "none";
   $("mainWrap").classList.add("wide");
@@ -247,6 +264,7 @@ async function loadSettings() {
   if (!data.ok) return;
 
   const s = data.settings;
+  $("setSemester").value = data.semester || "";
   $("setCourseName").value = s.course_name || "";
   $("setClassSize").value = s.class_size || "";
   $("setUploadPassword").value = s.upload_password || "";
@@ -255,7 +273,7 @@ async function loadSettings() {
   $("setReviewsPerStudent").value = s.reviews_per_student || "";
   $("setReviewsPerStudent").placeholder = `留空 = 自動 (${Math.max(1, lastSubmissionCount - 1)})`;
   const idLabel = s.id_label || "學號";
-  $("setIdLabel").value = idLabel;
+  setGroupingToggle(idLabel);
   $("statsIdHeader").textContent = idLabel;
   $("statsNameHeader").textContent = idLabel === "組別" ? "組員" : "姓名";
   $("setCourseGoal").value = s.course_goal || "";
@@ -277,7 +295,7 @@ $("saveSettingsBtn").addEventListener("click", async () => {
     class_size: $("setClassSize").value.trim(),
     upload_password: $("setUploadPassword").value.trim(),
     reviews_per_student: $("setReviewsPerStudent").value.trim(),
-    id_label: $("setIdLabel").value.trim(),
+    id_label: getGroupingToggle(),
     course_goal: $("setCourseGoal").value.trim(),
     announcement: $("setAnnouncement").value.trim(),
   };
