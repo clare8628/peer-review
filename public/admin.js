@@ -112,6 +112,7 @@ async function displayCoursesAsCards(semesterId) {
     card.addEventListener("click", async () => {
       currentCourseId = course.id;
       sessionStorage.setItem("currentCourseId", course.id);
+      localStorage.setItem("currentCourseId", course.id);
 
       // 保存預設學期
       try {

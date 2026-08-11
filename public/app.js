@@ -82,7 +82,7 @@ document.querySelectorAll(".lang-tab").forEach((btn) => {
 
 async function loadCourseInfo() {
   try {
-    const courseId = sessionStorage.getItem("currentCourseId");
+    const courseId = localStorage.getItem("currentCourseId");
     const url = courseId ? `${API}/settings?course_id=${courseId}` : `${API}/settings`;
     const res = await fetch(url);
     const data = await res.json();
@@ -563,7 +563,7 @@ async function loadGallery() {
   // Periodically sync grouping setting from backend
   setInterval(async () => {
     try {
-      const courseId = sessionStorage.getItem("currentCourseId");
+      const courseId = localStorage.getItem("currentCourseId");
       const url = courseId ? `${API}/settings?course_id=${courseId}` : `${API}/settings`;
       const res = await fetch(url);
       const data = await res.json();
