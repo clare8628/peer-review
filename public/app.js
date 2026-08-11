@@ -82,7 +82,9 @@ document.querySelectorAll(".lang-tab").forEach((btn) => {
 
 async function loadCourseInfo() {
   try {
-    const res = await fetch(`${API}/settings`);
+    const courseId = sessionStorage.getItem("currentCourseId");
+    const url = courseId ? `${API}/settings?course_id=${courseId}` : `${API}/settings`;
+    const res = await fetch(url);
     const data = await res.json();
     $("courseTitle").textContent = data.course_name || t("app_title");
     $("courseSub").textContent = data.semester || "";
@@ -435,19 +437,27 @@ function loadThumbWithRetry(img, targetUrl, attempt = 0) {
 // the rest of the captured page comes into view; reset when the mouse leaves.
 function setupThumbHoverScroll(img, wrap) {
   const recalc = () => {
+    if (!img.naturalWidth || !img.clientWidth || !wrap.clientHeight) return;
+    // Calculate how much the image exceeds the container height
+    const renderedHeight = img.clientWidth * (img.naturalHeight / img.naturalWidth);
+    const excessHeight = Math.max(0, renderedHeight - wrap.clientHeight);
+    // Apply negative shift so image scrolls up on hover
+    img.style.setProperty("--hover-shift", `-${excessHeight}px`);
+  };
+
+  // Try multiple strategies to ensure calculation happens after render
+  const delayedRecalc = () => {
     requestAnimationFrame(() => {
-      if (!img.naturalWidth || !img.clientWidth) return;
-      const renderedHeight = img.clientWidth * (img.naturalHeight / img.naturalWidth);
-      const shift = Math.max(0, renderedHeight - wrap.clientHeight);
-      img.style.setProperty("--hover-shift", `-${shift}px`);
+      Promise.resolve().then(recalc);
     });
   };
-  img.addEventListener("load", recalc);
+
+  img.addEventListener("load", delayedRecalc);
+  // For cached/already loaded images
   if (img.complete) {
-    // Image already loaded, recalc after a tick to ensure DOM is ready
-    Promise.resolve().then(recalc);
+    setTimeout(delayedRecalc, 100);
   }
-  window.addEventListener("resize", recalc);
+  window.addEventListener("resize", delayedRecalc);
 }
 
 let galleryItems = [];
@@ -553,7 +563,9 @@ async function loadGallery() {
   // Periodically sync grouping setting from backend
   setInterval(async () => {
     try {
-      const res = await fetch(`${API}/settings`);
+      const courseId = sessionStorage.getItem("currentCourseId");
+      const url = courseId ? `${API}/settings?course_id=${courseId}` : `${API}/settings`;
+      const res = await fetch(url);
       const data = await res.json();
       const newIdLabel = data.id_label && data.id_label.trim() ? data.id_label.trim() : null;
       if (newIdLabel !== idLabelText) {

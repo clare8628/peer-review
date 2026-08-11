@@ -1,13 +1,33 @@
-import { json, optionsResponse, getSettings } from "./_utils.js";
+import { json, optionsResponse, getSettings, getCourseSettings } from "./_utils.js";
 
 export async function onRequestOptions() {
   return optionsResponse();
 }
 
-export async function onRequestGet({ env }) {
-  const settings = await getSettings(env.DB);
+export async function onRequestGet({ request, env }) {
+  const url = new URL(request.url);
+  const courseId = parseInt(url.searchParams.get("course_id"), 10);
+
+  let settings;
+  let semester = "";
+
+  if (courseId) {
+    // Get course-specific settings
+    settings = await getCourseSettings(env.DB, courseId);
+
+    // Get semester name
+    const courseData = await env.DB.prepare(
+      "SELECT c.semester_id, s.name FROM courses c LEFT JOIN semesters s ON c.semester_id = s.id WHERE c.id = ?"
+    ).bind(courseId).first();
+
+    semester = courseData?.name || "";
+  } else {
+    // Get global settings
+    settings = await getSettings(env.DB);
+  }
+
   return json({
-    semester: settings.semester,
+    semester: semester || settings.semester,
     course_name: settings.course_name,
     class_size: settings.class_size,
     reviews_per_student: settings.reviews_per_student,
