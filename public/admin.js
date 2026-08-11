@@ -247,6 +247,7 @@ document.querySelectorAll(".grouping-toggle-btn").forEach((btn) => {
 });
 
 async function enterDashboard() {
+  $("adminLoginCard").classList.add("hidden");
   $("courseSelectorCard").style.display = "none";
   $("mainWrap").classList.add("wide");
   $("dashboard").classList.remove("hidden");
