@@ -47,10 +47,13 @@
 
 <!-- Layer 4: gallery — the main event -->
 <main class="gallery-main">
-  <div class="sort-group" id="sortGroup">
-    <button class="sort-tab active" data-sort="time" data-i18n="sort_time">依時間</button>
-    <button class="sort-tab" data-sort="id" data-i18n="sort_id">依學號</button>
-    <button class="sort-tab" data-sort="stars" data-i18n="sort_stars">依星等</button>
+  <div class="sort-group-wrapper">
+    <span class="sort-label" data-i18n="sort_label">排序：</span>
+    <div class="sort-group" id="sortGroup">
+      <button class="sort-tab active" data-sort="time" data-i18n="sort_time">時間</button>
+      <button class="sort-tab" data-sort="id" data-i18n="sort_id">學號</button>
+      <button class="sort-tab" data-sort="stars" data-i18n="sort_stars">星等</button>
+    </div>
   </div>
 
   <div id="galleryEmpty" class="notice info hidden" data-i18n="gallery_empty">目前還沒有作品上傳，敬請期待。</div>

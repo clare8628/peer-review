@@ -94,13 +94,23 @@ header.top .title-block p {
   .top-actions { order: 2; justify-content: center; }
 }
 
+.sort-group-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.sort-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
 .sort-group {
   display: inline-flex;
   gap: 4px;
   border: 1px solid var(--border);
   border-radius: 999px;
   padding: 3px;
-  margin-bottom: 18px;
 }
 .sort-tab {
   border: none;
