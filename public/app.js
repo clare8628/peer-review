@@ -435,13 +435,18 @@ function loadThumbWithRetry(img, targetUrl, attempt = 0) {
 // the rest of the captured page comes into view; reset when the mouse leaves.
 function setupThumbHoverScroll(img, wrap) {
   const recalc = () => {
-    if (!img.naturalWidth || !img.clientWidth) return;
-    const renderedHeight = img.clientWidth * (img.naturalHeight / img.naturalWidth);
-    const shift = Math.max(0, renderedHeight - wrap.clientHeight);
-    img.style.setProperty("--hover-shift", `-${shift}px`);
+    requestAnimationFrame(() => {
+      if (!img.naturalWidth || !img.clientWidth) return;
+      const renderedHeight = img.clientWidth * (img.naturalHeight / img.naturalWidth);
+      const shift = Math.max(0, renderedHeight - wrap.clientHeight);
+      img.style.setProperty("--hover-shift", `-${shift}px`);
+    });
   };
   img.addEventListener("load", recalc);
-  if (img.complete) recalc();
+  if (img.complete) {
+    // Image already loaded, recalc after a tick to ensure DOM is ready
+    Promise.resolve().then(recalc);
+  }
   window.addEventListener("resize", recalc);
 }
 
