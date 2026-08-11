@@ -331,6 +331,8 @@ $("saveSettingsBtn").addEventListener("click", async () => {
     if (adminPassword) {
       sessionStorage.setItem("adminPassword", adminPassword);
     }
+    // Notify frontend to reload settings (for immediate grouping mode update)
+    localStorage.setItem("settingsUpdated", Date.now().toString());
     $("settingsSaved").classList.remove("hidden");
     setTimeout(() => $("settingsSaved").classList.add("hidden"), 2500);
     loadCourseInfo();

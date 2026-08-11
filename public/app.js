@@ -553,27 +553,18 @@ async function loadGallery() {
   }
 }
 
+// Listen for changes from backend (admin.html) via localStorage
+window.addEventListener("storage", async (e) => {
+  // When currentCourseId changes, reload course info to get updated settings
+  if (e.key === "currentCourseId" || e.key === "settingsUpdated") {
+    await loadCourseInfo();
+  }
+});
+
 // ---------- Init ----------
 (async function init() {
   await loadCourseInfo();
   pickQuote();
   await loadGallery();
   updateAuthButtonLabel();
-
-  // Periodically sync grouping setting from backend
-  setInterval(async () => {
-    try {
-      const courseId = localStorage.getItem("currentCourseId");
-      const url = courseId ? `${API}/settings?course_id=${courseId}` : `${API}/settings`;
-      const res = await fetch(url);
-      const data = await res.json();
-      const newIdLabel = data.id_label && data.id_label.trim() ? data.id_label.trim() : null;
-      if (newIdLabel !== idLabelText) {
-        idLabelText = newIdLabel;
-        applySortIdLabel();
-      }
-    } catch (e) {
-      /* non-fatal */
-    }
-  }, 10000); // Check every 10 seconds
 })();
