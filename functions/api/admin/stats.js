@@ -7,20 +7,24 @@ export async function onRequestOptions() {
 export async function onRequestGet({ request, env }) {
   if (!(await requireAdmin(request, env.DB))) return json({ ok: false }, 401);
 
-  const { results: submissions } = await env.DB.prepare(
-    "SELECT * FROM submissions ORDER BY student_id ASC"
-  ).all();
+  const url = new URL(request.url);
+  const courseId = parseInt(url.searchParams.get("course_id"), 10);
 
-  const { results: reviews } = await env.DB.prepare(
-    "SELECT * FROM reviews ORDER BY created_at ASC"
-  ).all();
+  const submissions = courseId
+    ? (await env.DB.prepare("SELECT * FROM submissions WHERE course_id = ? ORDER BY student_id ASC").bind(courseId).all()).results
+    : (await env.DB.prepare("SELECT * FROM submissions ORDER BY student_id ASC").all()).results;
 
-  const { results: totals } = await env.DB.prepare(
-    "SELECT COUNT(*) as total FROM assignments"
-  ).all();
-  const { results: doneRows } = await env.DB.prepare(
-    "SELECT COUNT(*) as done FROM assignments WHERE completed = 1"
-  ).all();
+  const reviews = courseId
+    ? (await env.DB.prepare("SELECT * FROM reviews WHERE course_id = ? ORDER BY created_at ASC").bind(courseId).all()).results
+    : (await env.DB.prepare("SELECT * FROM reviews ORDER BY created_at ASC").all()).results;
+
+  const totals = courseId
+    ? (await env.DB.prepare("SELECT COUNT(*) as total FROM assignments WHERE course_id = ?").bind(courseId).all()).results
+    : (await env.DB.prepare("SELECT COUNT(*) as total FROM assignments").all()).results;
+
+  const doneRows = courseId
+    ? (await env.DB.prepare("SELECT COUNT(*) as done FROM assignments WHERE course_id = ? AND completed = 1").bind(courseId).all()).results
+    : (await env.DB.prepare("SELECT COUNT(*) as done FROM assignments WHERE completed = 1").all()).results;
 
   const reviewsBySubmission = {};
   for (const r of reviews) {

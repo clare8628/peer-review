@@ -21,6 +21,19 @@ export async function getSettings(db) {
   return s;
 }
 
+export async function getCourseSettings(db, courseId) {
+  const { results } = await db.prepare("SELECT * FROM course_settings WHERE course_id = ?").bind(courseId).all();
+  return results[0] || {};
+}
+
+export async function getCurrentCourse(db) {
+  // Get the most recently created course (default current course)
+  const { results } = await db.prepare(
+    "SELECT c.id, c.semester_id, c.name, s.name as semester_name FROM courses c JOIN semesters s ON c.semester_id = s.id ORDER BY c.created_at DESC LIMIT 1"
+  ).all();
+  return results[0] || null;
+}
+
 export async function requireAdmin(request, db) {
   const username = request.headers.get("x-admin-username") || "";
   const password = request.headers.get("x-admin-password") || "";

@@ -2,6 +2,7 @@ const API = "/api";
 const $ = (id) => document.getElementById(id);
 let adminUsername = sessionStorage.getItem("adminUsername") || "";
 let adminPassword = sessionStorage.getItem("adminPassword") || "";
+let currentCourseId = sessionStorage.getItem("currentCourseId") || null;
 
 function authHeaders() {
   return {
@@ -13,9 +14,20 @@ function authHeaders() {
 
 async function loadCourseInfo() {
   try {
-    const res = await fetch(`${API}/settings`);
-    const data = await res.json();
-    $("courseSub").textContent = `${data.course_name || ""} · ${data.semester || ""}`;
+    if (currentCourseId) {
+      const res = await fetch(`${API}/admin/course-settings?course_id=${currentCourseId}`, {
+        headers: authHeaders(),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        const s = data.settings;
+        $("courseSub").textContent = `${s.course_name || ""} · 課程ID: ${currentCourseId}`;
+      }
+    } else {
+      const res = await fetch(`${API}/settings`);
+      const data = await res.json();
+      $("courseSub").textContent = `${data.course_name || ""} · ${data.semester || ""}`;
+    }
   } catch (e) {}
 }
 
@@ -46,40 +58,147 @@ $("adminLoginBtn").addEventListener("click", async () => {
   adminPassword = pw;
   sessionStorage.setItem("adminUsername", user);
   sessionStorage.setItem("adminPassword", pw);
-  enterDashboard();
+
+  if (currentCourseId) {
+    enterDashboard();
+  } else {
+    await showCourseSelector();
+  }
+});
+
+$("switchCourseBtn").addEventListener("click", async () => {
+  $("dashboard").classList.add("hidden");
+  await showCourseSelector();
 });
 
 $("logoutBtn").addEventListener("click", () => {
   sessionStorage.removeItem("adminUsername");
   sessionStorage.removeItem("adminPassword");
+  sessionStorage.removeItem("currentCourseId");
   location.reload();
 });
 
 let lastSubmissionCount = 0;
 
-async function enterDashboard() {
+async function loadSemesters() {
+  const res = await fetch(`${API}/semesters`);
+  const data = await res.json();
+  if (!data.ok) return [];
+  return data.semesters || [];
+}
+
+async function loadCoursesBySemester(semesterId) {
+  const res = await fetch(`${API}/semesters/${semesterId}/courses`);
+  const data = await res.json();
+  if (!data.ok) return [];
+  return data.courses || [];
+}
+
+async function showCourseSelector() {
   $("adminLoginCard").classList.add("hidden");
+  $("courseSelectorCard").style.display = "block";
+
+  const semesters = await loadSemesters();
+  const semesterSelect = $("semesterSelect");
+  semesterSelect.innerHTML = '<option value="">-- 選擇學期 --</option>';
+  semesters.forEach(sem => {
+    const opt = document.createElement("option");
+    opt.value = sem.id;
+    opt.textContent = sem.name;
+    semesterSelect.appendChild(opt);
+  });
+
+  $("semesterSelect").addEventListener("change", async (e) => {
+    const semesterId = parseInt(e.target.value, 10);
+    if (!semesterId) {
+      $("courseSelect").innerHTML = '<option value="">-- 選擇課程 --</option>';
+      return;
+    }
+    const courses = await loadCoursesBySemester(semesterId);
+    const courseSelect = $("courseSelect");
+    courseSelect.innerHTML = '<option value="">-- 選擇課程 --</option>';
+    courses.forEach(course => {
+      const opt = document.createElement("option");
+      opt.value = course.id;
+      opt.textContent = course.name;
+      courseSelect.appendChild(opt);
+    });
+  });
+
+  $("createSemesterBtn").addEventListener("click", async () => {
+    const name = prompt("請輸入新學期名稱（例如：115學年度第1學期）");
+    if (!name || !name.trim()) return;
+    const res = await fetch(`${API}/admin/semesters`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({ name: name.trim() }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      await showCourseSelector();
+    } else {
+      alert(data.error === "duplicate_name" ? "此學期已存在" : "建立失敗");
+    }
+  });
+
+  $("createCourseBtn").addEventListener("click", async () => {
+    const semesterId = parseInt($("semesterSelect").value, 10);
+    if (!semesterId) {
+      alert("請先選擇學期");
+      return;
+    }
+    const name = prompt("請輸入新課程名稱（例如：網路行銷）");
+    if (!name || !name.trim()) return;
+    const res = await fetch(`${API}/admin/courses`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({ semester_id: semesterId, name: name.trim() }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      await showCourseSelector();
+    } else {
+      alert(data.error === "duplicate_course" ? "此課程已存在" : "建立失敗");
+    }
+  });
+
+  $("selectCourseBtn").addEventListener("click", async () => {
+    const courseId = parseInt($("courseSelect").value, 10);
+    if (!courseId) {
+      alert("請選擇課程");
+      return;
+    }
+    currentCourseId = courseId;
+    sessionStorage.setItem("currentCourseId", courseId);
+    enterDashboard();
+  });
+}
+
+async function enterDashboard() {
+  $("courseSelectorCard").style.display = "none";
   $("mainWrap").classList.add("wide");
   $("dashboard").classList.remove("hidden");
+  $("switchCourseBtn").classList.remove("hidden");
   $("logoutBtn").classList.remove("hidden");
   await loadStats();
   await loadSettings();
 }
 
 async function loadSettings() {
-  const res = await fetch(`${API}/admin/settings`, { headers: authHeaders() });
+  if (!currentCourseId) return;
+
+  const res = await fetch(`${API}/admin/course-settings?course_id=${currentCourseId}`, {
+    headers: authHeaders(),
+  });
   const data = await res.json();
   if (!data.ok) return;
+
   const s = data.settings;
-  $("setSemester").value = s.semester || "";
   $("setCourseName").value = s.course_name || "";
   $("setClassSize").value = s.class_size || "";
   $("setUploadPassword").value = s.upload_password || "";
-  $("setAdminUsername").value = s.admin_username || "";
-  $("setAdminPassword").value = s.admin_password || "";
-  // Leave the field itself empty when unset, so saving other settings
-  // doesn't accidentally lock in a fixed number — just show what "auto"
-  // currently computes to (submission count minus one) as a placeholder.
+  $("setAdminUsername").value = sessionStorage.getItem("adminUsername") || "";
+  $("setAdminPassword").value = sessionStorage.getItem("adminPassword") || "";
   $("setReviewsPerStudent").value = s.reviews_per_student || "";
   $("setReviewsPerStudent").placeholder = `留空 = 自動 (${Math.max(1, lastSubmissionCount - 1)})`;
   const idLabel = s.id_label || "學號";
@@ -91,29 +210,55 @@ async function loadSettings() {
 }
 
 $("saveSettingsBtn").addEventListener("click", async () => {
+  if (!currentCourseId) {
+    alert("請先選擇課程");
+    return;
+  }
+
+  const adminUsername = $("setAdminUsername").value.trim();
+  const adminPassword = $("setAdminPassword").value.trim();
+
   const body = {
-    semester: $("setSemester").value.trim(),
+    course_id: currentCourseId,
     course_name: $("setCourseName").value.trim(),
     class_size: $("setClassSize").value.trim(),
     upload_password: $("setUploadPassword").value.trim(),
-    admin_username: $("setAdminUsername").value.trim(),
-    admin_password: $("setAdminPassword").value.trim(),
     reviews_per_student: $("setReviewsPerStudent").value.trim(),
     id_label: $("setIdLabel").value.trim(),
     course_goal: $("setCourseGoal").value.trim(),
     announcement: $("setAnnouncement").value.trim(),
   };
-  const res = await fetch(`${API}/admin/settings`, {
+
+  // Save global admin credentials if changed
+  if (adminUsername || adminPassword) {
+    const credRes = await fetch(`${API}/admin/settings`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({
+        admin_username: adminUsername,
+        admin_password: adminPassword,
+      }),
+    });
+    if (!credRes.ok) {
+      alert("保存管理員帳號失敗");
+      return;
+    }
+  }
+
+  const res = await fetch(`${API}/admin/course-settings`, {
     method: "POST",
     headers: authHeaders(),
     body: JSON.stringify(body),
   });
   const data = await res.json();
   if (data.ok) {
-    adminUsername = body.admin_username;
-    adminPassword = body.admin_password;
-    sessionStorage.setItem("adminUsername", adminUsername);
-    sessionStorage.setItem("adminPassword", adminPassword);
+    if (adminUsername) {
+      // Update session if admin credentials changed
+      sessionStorage.setItem("adminUsername", adminUsername);
+    }
+    if (adminPassword) {
+      sessionStorage.setItem("adminPassword", adminPassword);
+    }
     $("settingsSaved").classList.remove("hidden");
     setTimeout(() => $("settingsSaved").classList.add("hidden"), 2500);
     loadCourseInfo();
@@ -127,6 +272,7 @@ $("generateBtn").addEventListener("click", async () => {
     const res = await fetch(`${API}/admin/generate-assignments`, {
       method: "POST",
       headers: authHeaders(),
+      body: JSON.stringify({ course_id: currentCourseId }),
     });
     const data = await res.json();
     if (data.ok) {
@@ -145,7 +291,10 @@ $("generateBtn").addEventListener("click", async () => {
 });
 
 async function loadStats() {
-  const res = await fetch(`${API}/admin/stats`, { headers: authHeaders() });
+  const url = currentCourseId
+    ? `${API}/admin/stats?course_id=${currentCourseId}`
+    : `${API}/admin/stats`;
+  const res = await fetch(url, { headers: authHeaders() });
   const data = await res.json();
   if (!data.ok) return;
 
@@ -338,7 +487,11 @@ function escapeHtml(str) {
     });
     const data = await res.json();
     if (data.ok) {
-      enterDashboard();
+      if (currentCourseId) {
+        enterDashboard();
+      } else {
+        await showCourseSelector();
+      }
     }
   }
 })();
