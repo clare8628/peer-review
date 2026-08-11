@@ -252,9 +252,17 @@ header.top .title-block p {
   box-shadow: var(--shadow);
 }
 .gallery-card .thumb-wrap img {
-  width: 100%;
+  /* mshots always returns a 480x960 (1:2) image, which now exactly
+     matches the wrap's own aspect ratio — rendering it at 100% would
+     leave nothing to scroll on hover. Rendering it slightly wider (and
+     centering the overflow) manufactures the vertical slack the hover
+     effect needs, at the cost of a mild side crop. */
+  width: 120%;
+  max-width: none;
   height: auto;
   display: block;
+  position: relative;
+  left: -10%;
   transform: translateY(0);
   transition: transform 3.2s linear;
 }
