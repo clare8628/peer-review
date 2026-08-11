@@ -8,11 +8,10 @@
 </head>
 <body>
 
-<!-- Layer 1: top bar — student login (centered), language, teacher login -->
+<!-- Layer 1: top bar — platform identity, student login (centered), language, teacher login -->
 <header class="top">
   <div class="title-block">
-    <h1 id="courseTitle">作業同儕互評平台</h1>
-    <p id="courseSub"></p>
+    <h1 data-i18n="app_title">作業同儕互評平台</h1>
   </div>
   <div class="header-center">
     <button class="lang-toggle" id="authButton" data-i18n="student_login_btn">學生登入</button>
@@ -27,8 +26,16 @@
   </div>
 </header>
 
-<!-- Layer 2: course goal / announcement -->
+<!-- Layer 2: course-specific info -->
 <section class="info-band">
+  <div class="info-card">
+    <h4 data-i18n="semester_label">學期</h4>
+    <p id="courseSemesterText"></p>
+  </div>
+  <div class="info-card">
+    <h4 data-i18n="course_name_label">課程名稱</h4>
+    <p id="courseNameText"></p>
+  </div>
   <div class="info-card">
     <h4 data-i18n="course_goal_label">課程目標</h4>
     <p id="courseGoalText"></p>
@@ -36,6 +43,10 @@
   <div class="info-card">
     <h4 data-i18n="announcement_label">課程公告</h4>
     <p id="announcementText"></p>
+  </div>
+  <div class="info-card">
+    <h4 data-i18n="submission_count_label">目前參與課程的作品數</h4>
+    <p id="courseSubmissionCountText">0</p>
   </div>
 </section>
 

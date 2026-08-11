@@ -44,6 +44,9 @@ const I18N = {
     sort_stars: "星等",
     course_goal_label: "課程目標",
     announcement_label: "課程公告",
+    semester_label: "學期",
+    course_name_label: "課程名稱",
+    submission_count_label: "目前參與課程的作品數",
   },
   en: {
     app_title: "Assignment Peer Review Platform",
@@ -90,6 +93,9 @@ const I18N = {
     sort_stars: "Rating",
     course_goal_label: "Course Goal",
     announcement_label: "Announcements",
+    semester_label: "Semester",
+    course_name_label: "Course Name",
+    submission_count_label: "Current Submissions",
   },
 };
 

@@ -26,6 +26,13 @@ export async function onRequestGet({ request, env }) {
     settings = await getSettings(env.DB);
   }
 
+  const countQuery = courseId
+    ? "SELECT COUNT(*) as count FROM submissions WHERE course_id = ?"
+    : "SELECT COUNT(*) as count FROM submissions";
+  const countRow = courseId
+    ? await env.DB.prepare(countQuery).bind(courseId).first()
+    : await env.DB.prepare(countQuery).first();
+
   return json({
     semester: semester || settings.semester,
     course_name: settings.course_name,
@@ -34,5 +41,6 @@ export async function onRequestGet({ request, env }) {
     id_label: settings.id_label,
     course_goal: settings.course_goal,
     announcement: settings.announcement,
+    submission_count: countRow?.count || 0,
   });
 }

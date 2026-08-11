@@ -100,13 +100,14 @@ async function loadCourseInfo() {
     const url = courseId ? `${API}/settings?course_id=${courseId}` : `${API}/settings`;
     const res = await fetch(url);
     const data = await res.json();
-    $("courseTitle").textContent = data.course_name || t("app_title");
-    $("courseSub").textContent = data.semester || "";
     idLabelText = data.id_label && data.id_label.trim() ? data.id_label.trim() : null;
     applyIdLabel();
     applySortIdLabel();
+    $("courseSemesterText").textContent = data.semester || "—";
+    $("courseNameText").textContent = data.course_name || "—";
     $("courseGoalText").textContent = data.course_goal || "—";
     $("announcementText").textContent = data.announcement || "—";
+    $("courseSubmissionCountText").textContent = data.submission_count ?? 0;
   } catch (e) {
     /* non-fatal */
   }
@@ -266,6 +267,7 @@ $("submitWorkBtn").addEventListener("click", async () => {
       $("submitNotice").classList.remove("hidden");
       await loadMySubmission();
       await loadGallery();
+      await loadCourseInfo();
     }
   } finally {
     $("submitWorkBtn").disabled = false;
@@ -326,6 +328,7 @@ $("deleteSubmissionBtn").addEventListener("click", async () => {
       $("workUrl").value = "";
       await loadMySubmission();
       await loadGallery();
+      await loadCourseInfo();
     }
   } finally {
     $("deleteSubmissionBtn").disabled = false;
