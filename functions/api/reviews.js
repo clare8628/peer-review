@@ -27,13 +27,13 @@ export async function onRequestPost({ request, env }) {
   }
 
   await env.DB.prepare(
-    `INSERT INTO reviews (assignment_id, submission_id, reviewer_student_id, stars, comment)
-     VALUES (?, ?, ?, ?, ?)
+    `INSERT INTO reviews (assignment_id, submission_id, reviewer_student_id, stars, comment, course_id)
+     VALUES (?, ?, ?, ?, ?, ?)
      ON CONFLICT(assignment_id) DO UPDATE SET
        stars = excluded.stars,
        comment = excluded.comment`
   )
-    .bind(assignmentId, assignment.submission_id, studentId, starsNum, comment || null)
+    .bind(assignmentId, assignment.submission_id, studentId, starsNum, comment || null, assignment.course_id)
     .run();
 
   await env.DB.prepare("UPDATE assignments SET completed = 1 WHERE id = ?")

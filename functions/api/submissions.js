@@ -7,13 +7,16 @@ export async function onRequestOptions() {
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const studentId = url.searchParams.get("studentId");
+  const courseId = parseInt(url.searchParams.get("courseId"), 10);
   if (!studentId) return json({ ok: false, error: "missing_studentId" }, 400);
 
-  const row = await env.DB.prepare(
-    "SELECT * FROM submissions WHERE student_id = ?"
-  )
-    .bind(studentId)
-    .first();
+  const row = courseId
+    ? await env.DB.prepare("SELECT * FROM submissions WHERE student_id = ? AND course_id = ?")
+        .bind(studentId, courseId)
+        .first()
+    : await env.DB.prepare("SELECT * FROM submissions WHERE student_id = ?")
+        .bind(studentId)
+        .first();
 
   return json({ ok: true, submission: row || null });
 }
@@ -21,6 +24,7 @@ export async function onRequestGet({ request, env }) {
 export async function onRequestPost({ request, env }) {
   const body = await request.json().catch(() => ({}));
   const { studentId, name, type, content, title } = body;
+  const courseId = parseInt(body.courseId, 10);
 
   if (!studentId || !name || !type) {
     return json({ ok: false, error: "missing_fields" }, 400);
@@ -35,17 +39,31 @@ export async function onRequestPost({ request, env }) {
     return json({ ok: false, error: "missing_title" }, 400);
   }
 
-  await env.DB.prepare(
-    `INSERT INTO submissions (student_id, student_name, type, content, title)
-     VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT(student_id) DO UPDATE SET
-       student_name = excluded.student_name,
-       type = excluded.type,
-       content = excluded.content,
-       title = excluded.title`
-  )
-    .bind(studentId, name, type, content.trim(), title.trim())
-    .run();
+  if (courseId) {
+    await env.DB.prepare(
+      `INSERT INTO submissions (student_id, student_name, type, content, title, course_id)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(course_id, student_id) DO UPDATE SET
+         student_name = excluded.student_name,
+         type = excluded.type,
+         content = excluded.content,
+         title = excluded.title`
+    )
+      .bind(studentId, name, type, content.trim(), title.trim(), courseId)
+      .run();
+  } else {
+    await env.DB.prepare(
+      `INSERT INTO submissions (student_id, student_name, type, content, title)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(course_id, student_id) DO UPDATE SET
+         student_name = excluded.student_name,
+         type = excluded.type,
+         content = excluded.content,
+         title = excluded.title`
+    )
+      .bind(studentId, name, type, content.trim(), title.trim())
+      .run();
+  }
 
   return json({ ok: true });
 }
@@ -53,13 +71,16 @@ export async function onRequestPost({ request, env }) {
 export async function onRequestDelete({ request, env }) {
   const url = new URL(request.url);
   const studentId = url.searchParams.get("studentId");
+  const courseId = parseInt(url.searchParams.get("courseId"), 10);
   if (!studentId) return json({ ok: false, error: "missing_studentId" }, 400);
 
-  const submission = await env.DB.prepare(
-    "SELECT id FROM submissions WHERE student_id = ?"
-  )
-    .bind(studentId)
-    .first();
+  const submission = courseId
+    ? await env.DB.prepare("SELECT id FROM submissions WHERE student_id = ? AND course_id = ?")
+        .bind(studentId, courseId)
+        .first()
+    : await env.DB.prepare("SELECT id FROM submissions WHERE student_id = ?")
+        .bind(studentId)
+        .first();
   if (!submission) return json({ ok: false, error: "not_found" }, 404);
 
   await env.DB.batch([

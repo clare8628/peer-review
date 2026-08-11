@@ -5,6 +5,20 @@ let currentType = "url";
 
 const $ = (id) => document.getElementById(id);
 
+// Resolves which course this page instance belongs to. The course link a
+// teacher shares carries ?course=<id> in the URL — that's the source of
+// truth for real students. It's cached in localStorage so a page reload
+// (or a bookmarked link without the param) keeps working within the same
+// browser/course.
+function getCourseId() {
+  const fromUrl = new URLSearchParams(location.search).get("course");
+  if (fromUrl) {
+    localStorage.setItem("currentCourseId", fromUrl);
+    return fromUrl;
+  }
+  return localStorage.getItem("currentCourseId") || null;
+}
+
 // Indices line up between zh/en so a language switch re-renders the same
 // quote in the other language instead of jumping to a different one.
 const QUOTES = {
@@ -82,7 +96,7 @@ document.querySelectorAll(".lang-tab").forEach((btn) => {
 
 async function loadCourseInfo() {
   try {
-    const courseId = localStorage.getItem("currentCourseId");
+    const courseId = getCourseId();
     const url = courseId ? `${API}/settings?course_id=${courseId}` : `${API}/settings`;
     const res = await fetch(url);
     const data = await res.json();
@@ -168,7 +182,7 @@ $("verifyBtn").addEventListener("click", async () => {
     const res = await fetch(`${API}/verify-password`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ studentId, uploadPassword }),
+      body: JSON.stringify({ studentId, uploadPassword, courseId: getCourseId() }),
     });
     const data = await res.json();
     if (!data.ok) {
@@ -213,6 +227,7 @@ $("submitWorkBtn").addEventListener("click", async () => {
     name,
     type: currentType,
     title,
+    courseId: getCourseId(),
   };
 
   if (currentType === "text") {
@@ -229,7 +244,12 @@ $("submitWorkBtn").addEventListener("click", async () => {
       await fetch(`${API}/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ studentId: session.studentId, name, uploadPassword: pendingPassword }),
+        body: JSON.stringify({
+          studentId: session.studentId,
+          name,
+          uploadPassword: pendingPassword,
+          courseId: getCourseId(),
+        }),
       });
       pendingPassword = null;
     }
@@ -276,7 +296,9 @@ function renderPreview(container, item) {
 }
 
 async function loadMySubmission() {
-  const res = await fetch(`${API}/submissions?studentId=${encodeURIComponent(session.studentId)}`);
+  const courseId = getCourseId();
+  const courseParam = courseId ? `&courseId=${courseId}` : "";
+  const res = await fetch(`${API}/submissions?studentId=${encodeURIComponent(session.studentId)}${courseParam}`);
   const data = await res.json();
   if (data.ok && data.submission) {
     $("mySubmissionBlock").classList.remove("hidden");
@@ -292,7 +314,9 @@ $("deleteSubmissionBtn").addEventListener("click", async () => {
   if (!confirm(t("delete_confirm"))) return;
   $("deleteSubmissionBtn").disabled = true;
   try {
-    const res = await fetch(`${API}/submissions?studentId=${encodeURIComponent(session.studentId)}`, {
+    const courseId = getCourseId();
+    const courseParam = courseId ? `&courseId=${courseId}` : "";
+    const res = await fetch(`${API}/submissions?studentId=${encodeURIComponent(session.studentId)}${courseParam}`, {
       method: "DELETE",
     });
     const data = await res.json();
@@ -310,7 +334,9 @@ $("deleteSubmissionBtn").addEventListener("click", async () => {
 
 // ---------- Peer review ----------
 async function loadAssignments() {
-  const res = await fetch(`${API}/assignments?studentId=${encodeURIComponent(session.studentId)}`);
+  const courseId = getCourseId();
+  const courseParam = courseId ? `&courseId=${courseId}` : "";
+  const res = await fetch(`${API}/assignments?studentId=${encodeURIComponent(session.studentId)}${courseParam}`);
   const data = await res.json();
 
   if (!data.generated) {
@@ -544,7 +570,9 @@ function renderGallery() {
 
 async function loadGallery() {
   try {
-    const res = await fetch(`${API}/gallery`);
+    const courseId = getCourseId();
+    const url = courseId ? `${API}/gallery?course_id=${courseId}` : `${API}/gallery`;
+    const res = await fetch(url);
     const data = await res.json();
     galleryItems = (data.ok && data.items) || [];
     renderGallery();

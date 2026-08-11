@@ -7,16 +7,21 @@ export async function onRequestOptions() {
 // Public showcase: anyone (no login required) can see who has uploaded a URL project.
 // Unlike /api/assignments (peer review), this intentionally exposes the author's name.
 // avg_stars is included only so the client can offer a "sort by rating" option.
-export async function onRequestGet({ env }) {
-  const { results } = await env.DB.prepare(
-    `SELECT s.student_id, s.student_name, s.title, s.content, s.created_at,
+export async function onRequestGet({ request, env }) {
+  const url = new URL(request.url);
+  const courseId = parseInt(url.searchParams.get("course_id"), 10);
+
+  const query = `SELECT s.student_id, s.student_name, s.title, s.content, s.created_at,
             AVG(r.stars) as avg_stars
      FROM submissions s
      LEFT JOIN reviews r ON r.submission_id = s.id
-     WHERE s.type = 'url'
+     WHERE s.type = 'url' ${courseId ? "AND s.course_id = ?" : ""}
      GROUP BY s.id
-     ORDER BY s.created_at DESC`
-  ).all();
+     ORDER BY s.created_at DESC`;
+
+  const { results } = courseId
+    ? await env.DB.prepare(query).bind(courseId).all()
+    : await env.DB.prepare(query).all();
 
   const items = results.map((r) => ({
     studentId: r.student_id,

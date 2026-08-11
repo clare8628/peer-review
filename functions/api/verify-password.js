@@ -1,4 +1,4 @@
-import { json, optionsResponse, requireUploadAuth } from "./_utils.js";
+import { json, optionsResponse, requireUploadAuth, getCourseSettings } from "./_utils.js";
 
 export async function onRequestOptions() {
   return optionsResponse();
@@ -10,12 +10,20 @@ export async function onRequestOptions() {
 export async function onRequestPost({ request, env }) {
   const body = await request.json().catch(() => ({}));
   const { studentId, uploadPassword } = body;
+  const courseId = parseInt(body.courseId, 10);
 
   if (!studentId || !uploadPassword) {
     return json({ ok: false, error: "missing_fields" }, 400);
   }
 
-  const okPassword = await requireUploadAuth(uploadPassword, env.DB);
+  let okPassword;
+  if (courseId) {
+    const settings = await getCourseSettings(env.DB, courseId);
+    okPassword = uploadPassword === settings.upload_password;
+  } else {
+    okPassword = await requireUploadAuth(uploadPassword, env.DB);
+  }
+
   if (!okPassword) {
     return json({ ok: false, error: "wrong_password" }, 401);
   }

@@ -279,7 +279,24 @@ async function loadSettings() {
   $("statsNameHeader").textContent = idLabel === "組別" ? "組員" : "姓名";
   $("setCourseGoal").value = s.course_goal || "";
   $("setAnnouncement").value = s.announcement || "";
+
+  const courseUrl = `${location.origin}/?course=${currentCourseId}`;
+  $("courseUrlDisplay").value = courseUrl;
 }
+
+$("copyCourseUrlBtn").addEventListener("click", async () => {
+  const url = $("courseUrlDisplay").value;
+  if (!url) return;
+  try {
+    await navigator.clipboard.writeText(url);
+    const btn = $("copyCourseUrlBtn");
+    const original = btn.textContent;
+    btn.textContent = "已複製！";
+    setTimeout(() => (btn.textContent = original), 1500);
+  } catch (e) {
+    alert("複製失敗，請手動選取網址");
+  }
+});
 
 $("saveSettingsBtn").addEventListener("click", async () => {
   if (!currentCourseId) {
