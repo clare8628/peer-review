@@ -51,9 +51,11 @@ export async function onRequestPost({ request, env }) {
   const statements = [];
   for (const key of ALLOWED_KEYS) {
     if (body[key] !== undefined && (body[key] !== "" || CLEARABLE_KEYS.has(key))) {
+      // key is always drawn from the fixed ALLOWED_KEYS whitelist above,
+      // never from request input, so interpolating it here is safe.
       statements.push(
-        env.DB.prepare("UPDATE course_settings SET ? WHERE course_id = ?").bind(
-          { [key]: String(body[key]) },
+        env.DB.prepare(`UPDATE course_settings SET ${key} = ? WHERE course_id = ?`).bind(
+          String(body[key]),
           courseId
         )
       );
