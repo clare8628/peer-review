@@ -593,8 +593,17 @@ window.addEventListener("storage", async (e) => {
   }
 });
 
+async function trackPageView() {
+  try {
+    await fetch(`${API}/track-view`, { method: "POST" });
+  } catch (e) {
+    /* non-fatal */
+  }
+}
+
 // ---------- Init ----------
 (async function init() {
+  await trackPageView();
   await loadCourseInfo();
   pickQuote();
   await loadGallery();

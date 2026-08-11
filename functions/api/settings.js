@@ -33,9 +33,9 @@ export async function onRequestGet({ request, env }) {
     ? await env.DB.prepare(countQuery).bind(courseId).first()
     : await env.DB.prepare(countQuery).first();
 
-  // Platform-wide total, regardless of which course this request is for —
-  // each submissions row is one student's participation in one course.
-  const totalRow = await env.DB.prepare("SELECT COUNT(*) as count FROM submissions").first();
+  // Platform-wide page view count, regardless of which course this
+  // request is for — incremented separately via POST /api/track-view.
+  const viewsRow = await env.DB.prepare("SELECT count FROM page_views WHERE id = 1").first();
 
   return json({
     semester: semester || settings.semester,
@@ -46,6 +46,6 @@ export async function onRequestGet({ request, env }) {
     course_goal: settings.course_goal,
     announcement: settings.announcement,
     submission_count: countRow?.count || 0,
-    platform_total_count: totalRow?.count || 0,
+    platform_total_count: viewsRow?.count || 0,
   });
 }
