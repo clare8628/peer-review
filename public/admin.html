@@ -82,7 +82,6 @@
       <!-- Settings -->
       <div class="card" id="settingsCard">
         <h2>課程設定</h2>
-        <div id="settingsSaved" class="notice success hidden">已儲存！</div>
         <div class="course-url-row" style="margin-bottom:18px;">
           <label>學生繳交網址</label>
           <div style="display:flex; gap:8px;">
@@ -125,8 +124,9 @@
             <textarea id="setAnnouncement" style="min-height:70px;"></textarea>
           </div>
         </div>
-        <div class="btn-row">
+        <div class="btn-row" style="align-items:center;">
           <button class="btn" id="saveSettingsBtn">儲存設定</button>
+          <span id="settingsSaved" class="save-inline-notice hidden"></span>
         </div>
       </div>
 

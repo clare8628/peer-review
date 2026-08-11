@@ -224,6 +224,7 @@ async function showCourseSelector() {
 
     currentCourseId = courseId;
     sessionStorage.setItem("currentCourseId", courseId);
+    localStorage.setItem("currentCourseId", courseId);
     enterDashboard();
   });
 }
@@ -298,49 +299,65 @@ $("copyCourseUrlBtn").addEventListener("click", async () => {
   }
 });
 
+function showSaveNotice(success, message) {
+  const el = $("settingsSaved");
+  el.textContent = message;
+  el.classList.remove("hidden", "success", "error");
+  el.classList.add(success ? "success" : "error");
+  clearTimeout(showSaveNotice._t);
+  showSaveNotice._t = setTimeout(() => el.classList.add("hidden"), 3000);
+}
+
 $("saveSettingsBtn").addEventListener("click", async () => {
   if (!currentCourseId) {
-    alert("請先選擇課程");
+    showSaveNotice(false, "請先選擇課程");
     return;
   }
 
-  const adminUsername = $("setAdminUsername").value.trim();
-  const adminPassword = $("setAdminPassword").value.trim();
+  $("saveSettingsBtn").disabled = true;
+  try {
+    const adminUsername = $("setAdminUsername").value.trim();
+    const adminPassword = $("setAdminPassword").value.trim();
 
-  const body = {
-    course_id: currentCourseId,
-    course_name: $("setCourseName").value.trim(),
-    class_size: $("setClassSize").value.trim(),
-    upload_password: $("setUploadPassword").value.trim(),
-    reviews_per_student: $("setReviewsPerStudent").value.trim(),
-    id_label: getGroupingToggle(),
-    course_goal: $("setCourseGoal").value.trim(),
-    announcement: $("setAnnouncement").value.trim(),
-  };
+    const body = {
+      course_id: currentCourseId,
+      course_name: $("setCourseName").value.trim(),
+      class_size: $("setClassSize").value.trim(),
+      upload_password: $("setUploadPassword").value.trim(),
+      reviews_per_student: $("setReviewsPerStudent").value.trim(),
+      id_label: getGroupingToggle(),
+      course_goal: $("setCourseGoal").value.trim(),
+      announcement: $("setAnnouncement").value.trim(),
+    };
 
-  // Save global admin credentials if changed
-  if (adminUsername || adminPassword) {
-    const credRes = await fetch(`${API}/admin/settings`, {
+    // Save global admin credentials if changed
+    if (adminUsername || adminPassword) {
+      const credRes = await fetch(`${API}/admin/settings`, {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({
+          admin_username: adminUsername,
+          admin_password: adminPassword,
+        }),
+      });
+      if (!credRes.ok) {
+        showSaveNotice(false, "儲存失敗（管理員帳號）");
+        return;
+      }
+    }
+
+    const res = await fetch(`${API}/admin/course-settings`, {
       method: "POST",
       headers: authHeaders(),
-      body: JSON.stringify({
-        admin_username: adminUsername,
-        admin_password: adminPassword,
-      }),
+      body: JSON.stringify(body),
     });
-    if (!credRes.ok) {
-      alert("保存管理員帳號失敗");
+    const data = await res.json().catch(() => ({}));
+
+    if (!res.ok || !data.ok) {
+      showSaveNotice(false, "儲存失敗，請再試一次");
       return;
     }
-  }
 
-  const res = await fetch(`${API}/admin/course-settings`, {
-    method: "POST",
-    headers: authHeaders(),
-    body: JSON.stringify(body),
-  });
-  const data = await res.json();
-  if (data.ok) {
     if (adminUsername) {
       // Update session if admin credentials changed
       sessionStorage.setItem("adminUsername", adminUsername);
@@ -350,10 +367,13 @@ $("saveSettingsBtn").addEventListener("click", async () => {
     }
     // Notify frontend to reload settings (for immediate grouping mode update)
     localStorage.setItem("settingsUpdated", Date.now().toString());
-    $("settingsSaved").classList.remove("hidden");
-    setTimeout(() => $("settingsSaved").classList.add("hidden"), 2500);
-    loadCourseInfo();
-    loadSettings();
+    showSaveNotice(true, "已儲存！");
+    await loadCourseInfo();
+    await loadSettings();
+  } catch (e) {
+    showSaveNotice(false, "儲存失敗，請檢查網路連線");
+  } finally {
+    $("saveSettingsBtn").disabled = false;
   }
 });
 

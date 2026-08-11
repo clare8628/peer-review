@@ -442,6 +442,13 @@ textarea { min-height: 110px; resize: vertical; }
 .btn.danger:hover { background: #fbeae5; border-color: #b3261e; }
 .btn-row { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
 
+.save-inline-notice {
+  font-size: 13px;
+  font-weight: 600;
+}
+.save-inline-notice.success { color: var(--accent, #2a8a4a); }
+.save-inline-notice.error { color: #b3261e; }
+
 .type-tabs { display: flex; gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
 .type-tab {
   padding: 8px 16px;
