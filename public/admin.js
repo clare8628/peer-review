@@ -108,6 +108,26 @@ async function showCourseSelector() {
     semesterSelect.appendChild(opt);
   });
 
+  // 獲取預設學期並自動加載
+  try {
+    const res = await fetch(`${API}/settings`);
+    const settings = await res.json();
+    const defaultSemesterId = settings.default_semester_id || 1;
+    if (defaultSemesterId && semesterSelect.querySelector(`option[value="${defaultSemesterId}"]`)) {
+      semesterSelect.value = defaultSemesterId;
+      // 觸發課程加載
+      const courses = await loadCoursesBySemester(defaultSemesterId);
+      const courseSelect = $("courseSelect");
+      courseSelect.innerHTML = '<option value="">-- 選擇課程 --</option>';
+      courses.forEach(course => {
+        const opt = document.createElement("option");
+        opt.value = course.id;
+        opt.textContent = course.name;
+        courseSelect.appendChild(opt);
+      });
+    }
+  } catch (e) {}
+
   $("semesterSelect").addEventListener("change", async (e) => {
     const semesterId = parseInt(e.target.value, 10);
     if (!semesterId) {
@@ -164,10 +184,23 @@ async function showCourseSelector() {
 
   $("selectCourseBtn").addEventListener("click", async () => {
     const courseId = parseInt($("courseSelect").value, 10);
+    const semesterId = parseInt($("semesterSelect").value, 10);
     if (!courseId) {
       alert("請選擇課程");
       return;
     }
+
+    // 保存預設學期到遠程設置
+    if (semesterId) {
+      try {
+        await fetch(`${API}/admin/settings`, {
+          method: "POST",
+          headers: authHeaders(),
+          body: JSON.stringify({ default_semester_id: semesterId }),
+        });
+      } catch (e) {}
+    }
+
     currentCourseId = courseId;
     sessionStorage.setItem("currentCourseId", courseId);
     enterDashboard();
