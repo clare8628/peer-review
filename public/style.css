@@ -210,7 +210,7 @@ header.top .title-block p {
 }
 .gallery-card:hover { transform: translateY(-3px); }
 .gallery-card .thumb-wrap {
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 1 / 2;
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 6px;

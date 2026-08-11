@@ -61,6 +61,13 @@ function applyIdLabel() {
   if (el) el.textContent = idLabelText || t("student_id");
 }
 
+function applySortIdLabel() {
+  const sortIdBtn = document.querySelector('[data-sort="id"]');
+  if (sortIdBtn) {
+    sortIdBtn.textContent = idLabelText || t("sort_id");
+  }
+}
+
 document.querySelectorAll(".lang-tab").forEach((btn) => {
   btn.addEventListener("click", () => {
     // i18n.js's own click handler (registered on DOMContentLoaded, so it
@@ -68,6 +75,7 @@ document.querySelectorAll(".lang-tab").forEach((btn) => {
     // getLang() below already reflects the new language.
     setTimeout(() => {
       applyIdLabel();
+      applySortIdLabel();
     }, 0);
   });
 });
@@ -80,6 +88,7 @@ async function loadCourseInfo() {
     $("courseSub").textContent = data.semester || "";
     idLabelText = data.id_label && data.id_label.trim() ? data.id_label.trim() : null;
     applyIdLabel();
+    applySortIdLabel();
     $("courseGoalText").textContent = data.course_goal || "—";
     $("announcementText").textContent = data.announcement || "—";
   } catch (e) {
