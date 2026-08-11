@@ -47,6 +47,7 @@ const I18N = {
     semester_label: "學期",
     course_name_label: "課程名稱",
     submission_count_label: "目前參與課程的作品數",
+    platform_total_label: "本平台服務人次",
   },
   en: {
     app_title: "Assignment Peer Review Platform",
@@ -96,6 +97,7 @@ const I18N = {
     semester_label: "Semester",
     course_name_label: "Course Name",
     submission_count_label: "Current Submissions",
+    platform_total_label: "Platform Total Served",
   },
 };
 

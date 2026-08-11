@@ -108,6 +108,7 @@ async function loadCourseInfo() {
     $("courseGoalText").textContent = data.course_goal || "—";
     $("announcementText").textContent = data.announcement || "—";
     $("courseSubmissionCountText").textContent = data.submission_count ?? 0;
+    $("platformTotalCountText").textContent = data.platform_total_count ?? 0;
   } catch (e) {
     /* non-fatal */
   }
