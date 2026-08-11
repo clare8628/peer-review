@@ -94,6 +94,43 @@ async function loadCoursesBySemester(semesterId) {
   return data.courses || [];
 }
 
+async function displayCoursesAsCards(semesterId) {
+  const courses = await loadCoursesBySemester(semesterId);
+  const coursesList = $("coursesList");
+  coursesList.innerHTML = "";
+
+  if (courses.length === 0) {
+    coursesList.innerHTML = '<p style="grid-column: 1/-1; text-align: center; color: var(--muted);">此學期暫無課程</p>';
+    $("courseListContainer").style.display = "none";
+    return;
+  }
+
+  courses.forEach(course => {
+    const card = document.createElement("div");
+    card.className = "course-card";
+    card.innerHTML = `<h3>${course.name}</h3>`;
+    card.addEventListener("click", async () => {
+      currentCourseId = course.id;
+      sessionStorage.setItem("currentCourseId", course.id);
+
+      // 保存預設學期
+      try {
+        await fetch(`${API}/admin/settings`, {
+          method: "POST",
+          headers: authHeaders(),
+          body: JSON.stringify({ default_semester_id: semesterId }),
+        });
+      } catch (e) {}
+
+      enterDashboard();
+    });
+    coursesList.appendChild(card);
+  });
+
+  $("courseListContainer").style.display = "block";
+  $("fallbackCourseSelect").style.display = "none";
+}
+
 async function showCourseSelector() {
   $("adminLoginCard").classList.add("hidden");
   $("courseSelectorCard").style.display = "block";
@@ -108,41 +145,24 @@ async function showCourseSelector() {
     semesterSelect.appendChild(opt);
   });
 
-  // 獲取預設學期並自動加載
+  // 獲取預設學期並自動加載課程卡片
   try {
     const res = await fetch(`${API}/settings`);
     const settings = await res.json();
     const defaultSemesterId = settings.default_semester_id || 1;
     if (defaultSemesterId && semesterSelect.querySelector(`option[value="${defaultSemesterId}"]`)) {
       semesterSelect.value = defaultSemesterId;
-      // 觸發課程加載
-      const courses = await loadCoursesBySemester(defaultSemesterId);
-      const courseSelect = $("courseSelect");
-      courseSelect.innerHTML = '<option value="">-- 選擇課程 --</option>';
-      courses.forEach(course => {
-        const opt = document.createElement("option");
-        opt.value = course.id;
-        opt.textContent = course.name;
-        courseSelect.appendChild(opt);
-      });
+      await displayCoursesAsCards(defaultSemesterId);
     }
   } catch (e) {}
 
   $("semesterSelect").addEventListener("change", async (e) => {
     const semesterId = parseInt(e.target.value, 10);
     if (!semesterId) {
-      $("courseSelect").innerHTML = '<option value="">-- 選擇課程 --</option>';
+      $("courseListContainer").style.display = "none";
       return;
     }
-    const courses = await loadCoursesBySemester(semesterId);
-    const courseSelect = $("courseSelect");
-    courseSelect.innerHTML = '<option value="">-- 選擇課程 --</option>';
-    courses.forEach(course => {
-      const opt = document.createElement("option");
-      opt.value = course.id;
-      opt.textContent = course.name;
-      courseSelect.appendChild(opt);
-    });
+    await displayCoursesAsCards(semesterId);
   });
 
   $("createSemesterBtn").addEventListener("click", async () => {

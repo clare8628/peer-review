@@ -569,3 +569,28 @@ table.stats-table th { color: var(--text-muted); font-weight: 600; }
   .wrap { padding: 16px 12px 48px; }
   .card { padding: 16px; }
 }
+
+/* Course card styles */
+.course-card {
+  padding: 16px;
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: center;
+}
+.course-card:hover {
+  border-color: var(--primary);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  transform: translateY(-2px);
+}
+.course-card h3 {
+  margin: 0 0 8px 0;
+  font-size: 16px;
+  color: var(--title);
+}
+.course-card p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}

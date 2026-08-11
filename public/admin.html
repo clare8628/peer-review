@@ -45,20 +45,32 @@
   <!-- Course Selector -->
   <div class="card" id="courseSelectorCard" style="display:none;">
     <h2>選擇課程</h2>
-    <div style="display:flex; gap:16px; margin-bottom:16px;">
-      <div style="flex:1;">
-        <label>學期</label>
-        <select id="semesterSelect"></select>
-        <button class="btn" id="createSemesterBtn" style="width:100%; margin-top:8px;">+ 新增學期</button>
-      </div>
-      <div style="flex:1;">
-        <label>課程</label>
-        <select id="courseSelect"></select>
-        <button class="btn" id="createCourseBtn" style="width:100%; margin-top:8px;">+ 新增課程</button>
+
+    <!-- Semester selector -->
+    <div style="margin-bottom:24px;">
+      <label>學期</label>
+      <div style="display:flex; gap:8px;">
+        <select id="semesterSelect" style="flex:1;"></select>
+        <button class="btn" id="createSemesterBtn">+ 新增</button>
       </div>
     </div>
-    <div class="btn-row">
-      <button class="btn" id="selectCourseBtn">選擇此課程</button>
+
+    <!-- Course list (shown when semester is selected) -->
+    <div id="courseListContainer" style="display:none;">
+      <label>課程列表</label>
+      <div id="coursesList" style="display:grid; gap:12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom:16px;">
+        <!-- Courses will be dynamically inserted here -->
+      </div>
+      <button class="btn" id="createCourseBtn" style="width:100%;">+ 新增課程</button>
+    </div>
+
+    <!-- Fallback course selector (for backward compat) -->
+    <div id="fallbackCourseSelect" style="display:none; margin-bottom:16px;">
+      <label>課程</label>
+      <div style="display:flex; gap:8px;">
+        <select id="courseSelect" style="flex:1;"></select>
+        <button class="btn" id="selectCourseBtn">選擇</button>
+      </div>
     </div>
   </div>
 
