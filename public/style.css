@@ -621,6 +621,7 @@ table.stats-table th { color: var(--text-muted); font-weight: 600; }
 
 /* Course card styles */
 .course-card {
+  position: relative;
   padding: 16px;
   border: 2px solid var(--border);
   border-radius: 8px;
@@ -637,9 +638,33 @@ table.stats-table th { color: var(--text-muted); font-weight: 600; }
   margin: 0 0 8px 0;
   font-size: 16px;
   color: var(--title);
+  padding-right: 18px;
 }
 .course-card p {
   margin: 0;
   font-size: 12px;
   color: var(--muted);
+}
+.course-card-delete-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 22px;
+  height: 22px;
+  line-height: 1;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 13px;
+}
+.course-card-delete-btn:hover {
+  background: #e53935;
+  color: #fff;
+}
+.course-card-delete-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
 }

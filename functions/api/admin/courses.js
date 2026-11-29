@@ -36,3 +36,24 @@ export async function onRequestPost({ request, env }) {
     throw e;
   }
 }
+
+export async function onRequestDelete({ request, env }) {
+  if (!(await requireAdmin(request, env.DB))) return json({ ok: false, error: "unauthorized" }, 401);
+
+  const url = new URL(request.url);
+  const courseId = parseInt(url.searchParams.get("course_id"), 10);
+  if (!courseId) {
+    return json({ ok: false, error: "course_id_required" }, 400);
+  }
+
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM reviews WHERE course_id = ?").bind(courseId),
+    env.DB.prepare("DELETE FROM assignments WHERE course_id = ?").bind(courseId),
+    env.DB.prepare("DELETE FROM submissions WHERE course_id = ?").bind(courseId),
+    env.DB.prepare("DELETE FROM students WHERE course_id = ?").bind(courseId),
+    env.DB.prepare("DELETE FROM course_settings WHERE course_id = ?").bind(courseId),
+    env.DB.prepare("DELETE FROM courses WHERE id = ?").bind(courseId),
+  ]);
+
+  return json({ ok: true });
+}

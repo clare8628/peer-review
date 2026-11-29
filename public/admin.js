@@ -108,7 +108,7 @@ async function displayCoursesAsCards(semesterId) {
   courses.forEach(course => {
     const card = document.createElement("div");
     card.className = "course-card";
-    card.innerHTML = `<h3>${course.name}</h3>`;
+    card.innerHTML = `<h3>${escapeHtml(course.name)}</h3>`;
     card.addEventListener("click", async () => {
       currentCourseId = course.id;
       sessionStorage.setItem("currentCourseId", course.id);
@@ -125,6 +125,41 @@ async function displayCoursesAsCards(semesterId) {
 
       enterDashboard();
     });
+
+    const deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "course-card-delete-btn";
+    deleteBtn.textContent = "✕";
+    deleteBtn.title = "刪除課程";
+    deleteBtn.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      if (!confirm(`確定要刪除課程「${course.name}」嗎？\n此課程的所有作業、互評與統計資料將一併永久刪除，此動作無法復原。`)) return;
+
+      deleteBtn.disabled = true;
+      try {
+        const res = await fetch(`${API}/admin/courses?course_id=${course.id}`, {
+          method: "DELETE",
+          headers: authHeaders(),
+        });
+        const data = await res.json();
+        if (data.ok) {
+          if (currentCourseId == course.id) {
+            currentCourseId = null;
+            sessionStorage.removeItem("currentCourseId");
+            localStorage.removeItem("currentCourseId");
+          }
+          await displayCoursesAsCards(semesterId);
+        } else {
+          alert("刪除失敗，請稍後再試。");
+          deleteBtn.disabled = false;
+        }
+      } catch (err) {
+        alert("刪除失敗，請檢查網路連線。");
+        deleteBtn.disabled = false;
+      }
+    });
+    card.appendChild(deleteBtn);
+
     coursesList.appendChild(card);
   });
 
