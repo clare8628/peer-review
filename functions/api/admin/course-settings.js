@@ -16,12 +16,15 @@ export async function onRequestGet({ request, env }) {
 
   const settings = await getCourseSettings(env.DB, courseId);
 
-  // Get semester name
+  // Get course name and semester name
   const courseData = await env.DB.prepare(
-    "SELECT c.semester_id, s.name FROM courses c LEFT JOIN semesters s ON c.semester_id = s.id WHERE c.id = ?"
+    "SELECT c.name AS course_name, s.name AS semester_name FROM courses c LEFT JOIN semesters s ON c.semester_id = s.id WHERE c.id = ?"
   ).bind(courseId).first();
 
-  const semester = courseData?.name || "";
+  const semester = courseData?.semester_name || "";
+  // Fall back to the course's own name when no custom display name has
+  // been set in course_settings yet (e.g. a freshly created course).
+  if (!settings.course_name) settings.course_name = courseData?.course_name || "";
 
   return json({ ok: true, settings, semester });
 }

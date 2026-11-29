@@ -108,8 +108,8 @@ wrangler pages dev public --d1=DB
 # 建議先備份正式資料庫（以防萬一）
 wrangler d1 export peer-review-db --remote --output=backup-$(date +%Y%m%d).sql
 
-# 套用新的 migration 檔（把檔名換成最新那個，例如下面是 0005）
-wrangler d1 execute peer-review-db --remote --file=./migrations/0005_groupstu_integration.sql
+# 套用新的 migration 檔（把檔名換成最新那個，例如下面是 0006）
+wrangler d1 execute peer-review-db --remote --file=./migrations/0006_backfill_course_names.sql
 ```
 
 套用完可以用下面指令確認欄位有加上去：

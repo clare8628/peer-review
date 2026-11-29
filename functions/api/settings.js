@@ -10,17 +10,19 @@ export async function onRequestGet({ request, env }) {
 
   let settings;
   let semester = "";
+  let courseTitle = "";
 
   if (courseId) {
     // Get course-specific settings
     settings = await getCourseSettings(env.DB, courseId);
 
-    // Get semester name
+    // Get course name and semester name
     const courseData = await env.DB.prepare(
-      "SELECT c.semester_id, s.name FROM courses c LEFT JOIN semesters s ON c.semester_id = s.id WHERE c.id = ?"
+      "SELECT c.name AS course_name, s.name AS semester_name FROM courses c LEFT JOIN semesters s ON c.semester_id = s.id WHERE c.id = ?"
     ).bind(courseId).first();
 
-    semester = courseData?.name || "";
+    semester = courseData?.semester_name || "";
+    courseTitle = courseData?.course_name || "";
   } else {
     // Get global settings
     settings = await getSettings(env.DB);
@@ -39,7 +41,7 @@ export async function onRequestGet({ request, env }) {
 
   return json({
     semester: semester || settings.semester,
-    course_name: settings.course_name,
+    course_name: settings.course_name || courseTitle,
     class_size: settings.class_size,
     reviews_per_student: settings.reviews_per_student,
     id_label: settings.id_label,

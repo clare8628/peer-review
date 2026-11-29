@@ -20,10 +20,11 @@ export async function onRequestPost({ request, env }) {
       "INSERT INTO courses (semester_id, name) VALUES (?, ?)"
     ).bind(semesterId, courseName).run();
 
-    // Create course settings entry
+    // Create course settings entry, defaulting the display name to the
+    // course's own name so it shows correctly before an admin customizes it.
     await env.DB.prepare(
-      "INSERT INTO course_settings (course_id, id_label) VALUES (?, ?)"
-    ).bind(meta.last_row_id, "學號").run();
+      "INSERT INTO course_settings (course_id, course_name, id_label) VALUES (?, ?, ?)"
+    ).bind(meta.last_row_id, courseName, "學號").run();
 
     return json({ ok: true, id: meta.last_row_id });
   } catch (e) {
