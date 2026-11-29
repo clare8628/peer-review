@@ -100,6 +100,30 @@ wrangler pages dev public --d1=DB
 
 ---
 
+## 之後要套用新的資料庫更動（migration）
+
+`migrations/` 資料夾每次新增功能、調整資料表結構時，會多一個編號的 `.sql` 檔（例如 `0005_groupstu_integration.sql`）。這些檔案**不會自動套用到正式環境**，需要手動執行一次：
+
+```bash
+# 建議先備份正式資料庫（以防萬一）
+wrangler d1 export peer-review-db --remote --output=backup-$(date +%Y%m%d).sql
+
+# 套用新的 migration 檔（把檔名換成最新那個，例如下面是 0005）
+wrangler d1 execute peer-review-db --remote --file=./migrations/0005_groupstu_integration.sql
+```
+
+套用完可以用下面指令確認欄位有加上去：
+
+```bash
+wrangler d1 execute peer-review-db --remote --command="PRAGMA table_info(courses);"
+```
+
+> **為什麼不用 `wrangler d1 migrations apply`？**
+> 那是 wrangler 內建的「migrations 追蹤系統」，它會在資料庫裡建立一個 `d1_migrations` 表記錄已經套用過哪些檔案。但這個專案從一開始就是用上面「手動 `d1 execute --file=...`」的方式套用 schema（`schema.sql` 以及之後 `0002`～`0004` 的改動），正式環境裡沒有建立那個追蹤表。如果直接執行 `wrangler d1 migrations apply`，它會把 `migrations/` 資料夾裡**所有**檔案（包含早就套用過的 `0002`～`0004`）都當成「尚未套用」重新執行一次，很可能因為欄位或表已存在而報錯，甚至中途失敗。
+> 所以目前的慣例是：每次新增 migration 後，用上面的 `d1 execute --remote --file=./migrations/新檔名.sql` 單獨套用那一個檔案即可，不需要也不要用 `migrations apply`。
+
+---
+
 ## 疑難排解
 
 - **打開網頁是空白/API 出錯**：通常是還沒完成上面「綁定 D1 / R2」那一步，或是忘了改 `wrangler.toml` 裡的 `database_id`。
