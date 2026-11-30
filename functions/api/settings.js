@@ -39,6 +39,14 @@ export async function onRequestGet({ request, env }) {
   // request is for — incremented separately via POST /api/track-view.
   const viewsRow = await env.DB.prepare("SELECT count FROM page_views WHERE id = 1").first();
 
+  // Lightweight course list for the header course-switcher dropdown (avoids an extra Worker request).
+  const { results: courses } = await env.DB.prepare(
+    `SELECT c.id, c.name, s.name AS semester_name
+     FROM courses c
+     JOIN semesters s ON c.semester_id = s.id
+     ORDER BY s.created_at DESC, c.created_at DESC`
+  ).all();
+
   return json({
     semester: semester || settings.semester,
     course_name: settings.course_name || courseTitle,
@@ -49,5 +57,6 @@ export async function onRequestGet({ request, env }) {
     announcement: settings.announcement,
     submission_count: countRow?.count || 0,
     platform_total_count: viewsRow?.count || 0,
+    courses: courses || [],
   });
 }

@@ -92,6 +92,87 @@ document.querySelectorAll(".lang-tab").forEach((btn) => {
   });
 });
 
+function renderHeaderCourseSwitcher(courses, activeCourseId) {
+  const select = $("headerCourseSelect");
+  if (!select) return;
+  if (!Array.isArray(courses) || courses.length === 0) {
+    select.classList.add("hidden");
+    return;
+  }
+
+  select.innerHTML = "";
+  const activeStr = activeCourseId ? String(activeCourseId) : "";
+  const hasMatch = courses.some((c) => String(c.id) === activeStr);
+
+  if (!hasMatch) {
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = t("switch_course_placeholder");
+    placeholder.disabled = true;
+    placeholder.selected = true;
+    select.appendChild(placeholder);
+  }
+
+  const bySemester = new Map();
+  courses.forEach((c) => {
+    const sem = c.semester_name || "—";
+    if (!bySemester.has(sem)) bySemester.set(sem, []);
+    bySemester.get(sem).push(c);
+  });
+
+  bySemester.forEach((items, semName) => {
+    const group = document.createElement("optgroup");
+    group.label = semName;
+    items.forEach((c) => {
+      const opt = document.createElement("option");
+      opt.value = String(c.id);
+      opt.textContent = c.name;
+      if (String(c.id) === activeStr) opt.selected = true;
+      group.appendChild(opt);
+    });
+    select.appendChild(group);
+  });
+
+  select.classList.remove("hidden");
+}
+
+async function switchToCourse(newCourseId, { pushUrl = true } = {}) {
+  if (!newCourseId) return;
+  const currentId = getCourseId();
+  if (String(currentId) === String(newCourseId)) return;
+
+  if (session) {
+    doLogout();
+  }
+  localStorage.setItem("currentCourseId", String(newCourseId));
+  if (pushUrl) {
+    const url = new URL(location.href);
+    url.searchParams.set("course", String(newCourseId));
+    history.pushState(null, "", url.pathname + url.search);
+  }
+  await loadCourseInfo();
+  await loadGallery();
+}
+
+const headerCourseSelectEl = $("headerCourseSelect");
+if (headerCourseSelectEl) {
+  headerCourseSelectEl.addEventListener("change", async (e) => {
+    await switchToCourse(e.target.value, { pushUrl: true });
+  });
+}
+
+window.addEventListener("popstate", async () => {
+  const urlCourseId = getUrlCourseId();
+  if (urlCourseId) {
+    localStorage.setItem("currentCourseId", urlCourseId);
+  }
+  if (session) {
+    doLogout();
+  }
+  await loadCourseInfo();
+  await loadGallery();
+});
+
 async function loadCourseInfo() {
   try {
     const courseId = getCourseId();
@@ -107,6 +188,7 @@ async function loadCourseInfo() {
     $("announcementText").textContent = data.announcement || "—";
     $("courseSubmissionCountText").textContent = data.submission_count ?? 0;
     $("platformTotalCountText").textContent = data.platform_total_count ?? 0;
+    renderHeaderCourseSwitcher(data.courses, courseId);
   } catch (e) {
     /* non-fatal */
   }
