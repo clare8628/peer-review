@@ -1,6 +1,5 @@
 const API = "/api";
 let session = JSON.parse(localStorage.getItem("session") || "null");
-let pendingPassword = null; // only held in memory, right after a fresh Step A verify
 let currentType = "url";
 
 const $ = (id) => document.getElementById(id);
@@ -10,13 +9,12 @@ const $ = (id) => document.getElementById(id);
 // truth for real students. It's cached in localStorage so a page reload
 // (or a bookmarked link without the param) keeps working within the same
 // browser/course.
+function getUrlCourseId() {
+  return new URLSearchParams(location.search).get("course") || null;
+}
+
 function getCourseId() {
-  const fromUrl = new URLSearchParams(location.search).get("course");
-  if (fromUrl) {
-    localStorage.setItem("currentCourseId", fromUrl);
-    return fromUrl;
-  }
-  return localStorage.getItem("currentCourseId") || null;
+  return getUrlCourseId() || localStorage.getItem("currentCourseId") || null;
 }
 
 // Indices line up between zh/en so a language switch re-renders the same
@@ -123,7 +121,6 @@ function updateAuthButtonLabel() {
 
 function doLogout() {
   session = null;
-  pendingPassword = null;
   localStorage.removeItem("session");
   $("studentId").value = "";
   $("uploadPassword").value = "";
@@ -131,12 +128,21 @@ function doLogout() {
   closeModal();
 }
 
+function showCourseStep() {
+  $("courseStep").classList.remove("hidden");
+  $("passwordStep").classList.add("hidden");
+  $("submitStep").classList.add("hidden");
+  loadSemesterOptions();
+}
+
 function showPasswordStep() {
+  $("courseStep").classList.add("hidden");
   $("passwordStep").classList.remove("hidden");
   $("submitStep").classList.add("hidden");
 }
 
 async function showSubmitStep() {
+  $("courseStep").classList.add("hidden");
   $("passwordStep").classList.add("hidden");
   $("submitStep").classList.remove("hidden");
   $("sessionIdText").textContent = `${idLabelText || t("student_id")}：${session.studentId}`;
@@ -149,10 +155,76 @@ function openModal() {
   $("authModalOverlay").classList.remove("hidden");
   if (session && session.studentId) {
     showSubmitStep();
-  } else {
+  } else if (getCourseId()) {
     showPasswordStep();
+  } else {
+    showCourseStep();
   }
 }
+
+// ---------- Step 0: pick semester + course (imported from 學生分組系統) ----------
+async function loadSemesterOptions() {
+  $("courseStepError").classList.add("hidden");
+  try {
+    const res = await fetch(`${API}/semesters`);
+    const data = await res.json();
+    const sel = $("pickSemesterSelect");
+    sel.innerHTML = "";
+    (data.semesters || []).forEach((s) => {
+      const opt = document.createElement("option");
+      opt.value = s.id;
+      opt.textContent = s.name;
+      sel.appendChild(opt);
+    });
+    if (sel.options.length) {
+      await loadCourseOptionsFor(sel.value);
+    } else {
+      $("pickCourseSelect").innerHTML = "";
+    }
+  } catch (e) {
+    $("courseStepError").textContent = t("pick_course_error");
+    $("courseStepError").classList.remove("hidden");
+  }
+}
+
+async function loadCourseOptionsFor(semesterId) {
+  const sel = $("pickCourseSelect");
+  sel.innerHTML = "";
+  if (!semesterId) return;
+  try {
+    const res = await fetch(`${API}/semesters/${semesterId}/courses`);
+    const data = await res.json();
+    (data.courses || []).forEach((c) => {
+      const opt = document.createElement("option");
+      opt.value = c.id;
+      opt.textContent = c.name;
+      sel.appendChild(opt);
+    });
+  } catch (e) {
+    /* non-fatal */
+  }
+}
+
+$("pickSemesterSelect").addEventListener("change", (e) => loadCourseOptionsFor(e.target.value));
+
+$("pickCourseConfirmBtn").addEventListener("click", async () => {
+  const courseId = $("pickCourseSelect").value;
+  $("courseStepError").classList.add("hidden");
+  if (!courseId) {
+    $("courseStepError").textContent = t("pick_course_error");
+    $("courseStepError").classList.remove("hidden");
+    return;
+  }
+  localStorage.setItem("currentCourseId", courseId);
+  await loadCourseInfo();
+  await loadGallery();
+  showPasswordStep();
+});
+
+$("changeCourseLink").addEventListener("click", (e) => {
+  e.preventDefault();
+  showCourseStep();
+});
 
 function closeModal() {
   $("authModalOverlay").classList.add("hidden");
@@ -167,13 +239,14 @@ $("authModalOverlay").addEventListener("click", (e) => {
 $("logoutBtn").addEventListener("click", doLogout);
 $("headerLogoutBtn").addEventListener("click", doLogout);
 
-// ---------- Step A: verify identity ----------
+// ---------- Step A: verify identity against 學生分組系統 ----------
 $("verifyBtn").addEventListener("click", async () => {
-  const studentId = $("studentId").value.trim();
-  const uploadPassword = $("uploadPassword").value.trim();
+  const account = $("studentId").value.trim();
+  const password = $("uploadPassword").value.trim();
+  const courseId = getCourseId();
   $("loginError").classList.add("hidden");
 
-  if (!studentId || !uploadPassword) {
+  if (!account || !password || !courseId) {
     $("loginError").textContent = t("login_error");
     $("loginError").classList.remove("hidden");
     return;
@@ -181,10 +254,10 @@ $("verifyBtn").addEventListener("click", async () => {
 
   $("verifyBtn").disabled = true;
   try {
-    const res = await fetch(`${API}/verify-password`, {
+    const res = await fetch(`${API}/groupstu-login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ studentId, uploadPassword, courseId: getCourseId() }),
+      body: JSON.stringify({ courseId, account, password }),
     });
     const data = await res.json();
     if (!data.ok) {
@@ -192,9 +265,10 @@ $("verifyBtn").addEventListener("click", async () => {
       $("loginError").classList.remove("hidden");
       return;
     }
-    pendingPassword = uploadPassword;
-    session = { studentId: data.studentId, name: null };
+    session = { studentId: data.studentId, name: data.name };
+    localStorage.setItem("session", JSON.stringify(session));
     $("uploadPassword").value = "";
+    updateAuthButtonLabel();
     await showSubmitStep();
   } finally {
     $("verifyBtn").disabled = false;
@@ -242,19 +316,6 @@ $("submitWorkBtn").addEventListener("click", async () => {
 
   $("submitWorkBtn").disabled = true;
   try {
-    if (pendingPassword) {
-      await fetch(`${API}/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          studentId: session.studentId,
-          name,
-          uploadPassword: pendingPassword,
-          courseId: getCourseId(),
-        }),
-      });
-      pendingPassword = null;
-    }
     const res = await fetch(`${API}/submissions`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -587,8 +648,13 @@ async function loadGallery() {
 
 // Listen for changes from backend (admin.html) via localStorage
 window.addEventListener("storage", async (e) => {
-  // When currentCourseId changes, reload course info to get updated settings
-  if (e.key === "currentCourseId" || e.key === "settingsUpdated") {
+  if (e.key === "settingsUpdated") {
+    await loadCourseInfo();
+    return;
+  }
+  // Only follow cross-tab currentCourseId changes when this tab isn't
+  // pinned to a specific ?course=<id> in its URL.
+  if (e.key === "currentCourseId" && !getUrlCourseId() && e.newValue !== e.oldValue) {
     await loadCourseInfo();
   }
 });
@@ -603,6 +669,13 @@ async function trackPageView() {
 
 // ---------- Init ----------
 (async function init() {
+  // Cache ?course=<id> once on page load (never inside getCourseId(), which
+  // would otherwise trigger a cross-tab storage event ping-pong loop when
+  // two tabs with different ?course= params are open simultaneously).
+  const urlCourseId = getUrlCourseId();
+  if (urlCourseId && localStorage.getItem("currentCourseId") !== urlCourseId) {
+    localStorage.setItem("currentCourseId", urlCourseId);
+  }
   await trackPageView();
   await loadCourseInfo();
   pickQuote();

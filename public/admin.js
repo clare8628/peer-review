@@ -79,6 +79,7 @@ $("logoutBtn").addEventListener("click", () => {
 });
 
 let lastSubmissionCount = 0;
+let lastStatsItems = [];
 
 async function loadSemesters() {
   const res = await fetch(`${API}/semesters`);
@@ -288,6 +289,8 @@ async function enterDashboard() {
   $("dashboard").classList.remove("hidden");
   $("switchCourseBtn").classList.remove("hidden");
   $("logoutBtn").classList.remove("hidden");
+  $("simulatePanel").classList.add("hidden");
+  $("simulateReviewList").innerHTML = "";
   await loadStats();
   await loadSettings();
 }
@@ -305,7 +308,6 @@ async function loadSettings() {
   $("setSemester").value = data.semester || "";
   $("setCourseName").value = s.course_name || "";
   $("setClassSize").value = s.class_size || "";
-  $("setUploadPassword").value = s.upload_password || "";
   $("setAdminUsername").value = sessionStorage.getItem("adminUsername") || "";
   $("setAdminPassword").value = sessionStorage.getItem("adminPassword") || "";
   $("setReviewsPerStudent").value = s.reviews_per_student || "";
@@ -359,7 +361,6 @@ $("saveSettingsBtn").addEventListener("click", async () => {
       course_id: currentCourseId,
       course_name: $("setCourseName").value.trim(),
       class_size: $("setClassSize").value.trim(),
-      upload_password: $("setUploadPassword").value.trim(),
       reviews_per_student: $("setReviewsPerStudent").value.trim(),
       id_label: getGroupingToggle(),
       course_goal: $("setCourseGoal").value.trim(),
@@ -446,10 +447,12 @@ async function loadStats() {
   if (!data.ok) return;
 
   lastSubmissionCount = data.submissionCount || 0;
+  lastStatsItems = data.items || [];
   $("submissionCount").textContent = data.submissionCount;
   const pct = data.totalAssignments ? Math.round((data.completedAssignments / data.totalAssignments) * 100) : 0;
   $("assignProgressFill").style.width = pct + "%";
   $("assignProgressText").textContent = `${data.completedAssignments} / ${data.totalAssignments}`;
+  populateSimulateSelect(lastStatsItems);
 
   const tbody = $("statsBody");
   tbody.innerHTML = "";
@@ -566,6 +569,155 @@ async function loadStats() {
     tbody.appendChild(tr);
   });
 }
+
+// ---------- Simulate student login & voting (teacher testing tool) ----------
+// Reuses the same public /api/assignments + /api/reviews endpoints that
+// real students hit — those endpoints only ever trust a studentId param,
+// so "simulating a login" just means the teacher picks a studentId from
+// the course roster and drives the same review UI on their behalf.
+function populateSimulateSelect(items) {
+  const sel = $("simulateStudentSelect");
+  const previous = sel.value;
+  sel.innerHTML = "";
+  if (!items.length) {
+    sel.innerHTML = '<option value="">（尚無學生上傳作業）</option>';
+    return;
+  }
+  items.forEach((item) => {
+    const opt = document.createElement("option");
+    opt.value = item.studentId;
+    opt.textContent = `${item.studentId} ${item.studentName}`;
+    sel.appendChild(opt);
+  });
+  if (previous && items.some((i) => i.studentId === previous)) {
+    sel.value = previous;
+  }
+}
+
+async function loadSimulateAssignments(studentId) {
+  const courseParam = currentCourseId ? `&courseId=${currentCourseId}` : "";
+  const res = await fetch(`${API}/assignments?studentId=${encodeURIComponent(studentId)}${courseParam}`);
+  const data = await res.json();
+
+  const items = data.generated ? data.items || [] : [];
+  $("simulateReviewNotReady").classList.toggle("hidden", items.length > 0);
+
+  const list = $("simulateReviewList");
+  list.innerHTML = "";
+
+  items.forEach((item) => {
+    const el = document.createElement("div");
+    el.className = "review-item" + (item.completed ? " completed" : "");
+
+    const badge = document.createElement("span");
+    badge.className = "badge";
+    badge.textContent = item.completed ? "已完成" : "待評分";
+    badge.style.background = item.completed ? "var(--accent)" : "var(--primary)";
+    el.appendChild(badge);
+
+    const previewDiv = document.createElement("div");
+    previewDiv.className = "submission-preview";
+    if (item.title) {
+      const h = document.createElement("h3");
+      h.textContent = item.title;
+      previewDiv.appendChild(h);
+    }
+    if (item.type === "text") {
+      const div = document.createElement("div");
+      div.className = "text-block";
+      div.textContent = item.content;
+      previewDiv.appendChild(div);
+    } else if (item.type === "url" && isSafeUrl(item.content)) {
+      const a = document.createElement("a");
+      a.href = item.content;
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.className = "url-block";
+      a.textContent = item.content;
+      previewDiv.appendChild(a);
+    }
+    el.appendChild(previewDiv);
+
+    const starsLabel = document.createElement("label");
+    starsLabel.textContent = "評分";
+    el.appendChild(starsLabel);
+
+    const starsDiv = document.createElement("div");
+    starsDiv.className = "stars";
+    let rating = 0;
+    for (let i = 1; i <= 5; i++) {
+      const s = document.createElement("span");
+      s.textContent = "★";
+      s.dataset.value = i;
+      s.className = "star";
+      s.addEventListener("click", () => {
+        rating = i;
+        Array.from(starsDiv.children).forEach((c, idx) => {
+          c.classList.toggle("on", idx < rating);
+        });
+      });
+      starsDiv.appendChild(s);
+    }
+    el.appendChild(starsDiv);
+
+    const commentLabel = document.createElement("label");
+    commentLabel.textContent = "留言回饋（選填）";
+    el.appendChild(commentLabel);
+
+    const commentBox = document.createElement("textarea");
+    el.appendChild(commentBox);
+
+    const btnRow = document.createElement("div");
+    btnRow.className = "btn-row";
+    const submitBtn = document.createElement("button");
+    submitBtn.className = "btn";
+    submitBtn.textContent = item.completed ? "更新評分" : "送出評分";
+    submitBtn.addEventListener("click", async () => {
+      if (!rating) return;
+      submitBtn.disabled = true;
+      try {
+        const res2 = await fetch(`${API}/reviews`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            assignmentId: item.assignmentId,
+            studentId,
+            stars: rating,
+            comment: commentBox.value.trim(),
+          }),
+        });
+        const d = await res2.json();
+        if (d.ok) {
+          await loadSimulateAssignments(studentId);
+          await loadStats();
+        }
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+    btnRow.appendChild(submitBtn);
+    el.appendChild(btnRow);
+
+    list.appendChild(el);
+  });
+}
+
+$("simulateLoginBtn").addEventListener("click", async () => {
+  const studentId = $("simulateStudentSelect").value;
+  if (!studentId) {
+    alert("請先選擇一位學生");
+    return;
+  }
+  const student = lastStatsItems.find((i) => i.studentId === studentId);
+  $("simulateIdentityText").textContent = `目前模擬身份：${studentId} ${student ? student.studentName : ""}`;
+  $("simulatePanel").classList.remove("hidden");
+  $("simulateLoginBtn").disabled = true;
+  try {
+    await loadSimulateAssignments(studentId);
+  } finally {
+    $("simulateLoginBtn").disabled = false;
+  }
+});
 
 function isSafeUrl(value) {
   try {

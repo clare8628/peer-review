@@ -80,17 +80,32 @@
   <div class="modal">
     <button class="modal-close" id="authModalClose" aria-label="close">&times;</button>
 
-    <!-- Step A: verify identity (id + password only) -->
-    <div id="passwordStep">
+    <!-- Step 0: pick the academic year + course, auto-imported from
+         「學生分組系統」 — required before a student can log in. -->
+    <div id="courseStep">
+      <h2 data-i18n="step_pick_course">選擇學年度與課程</h2>
+      <div id="courseStepError" class="notice error hidden"></div>
+      <label data-i18n="pick_semester">學年度</label>
+      <select id="pickSemesterSelect"></select>
+      <label data-i18n="pick_course">課程</label>
+      <select id="pickCourseSelect"></select>
+      <div class="btn-row">
+        <button class="btn" id="pickCourseConfirmBtn" data-i18n="confirm_btn">確認</button>
+      </div>
+    </div>
+
+    <!-- Step A: verify identity against 學生分組系統 (id/name + password) -->
+    <div id="passwordStep" class="hidden">
       <h2 data-i18n="step_login">驗證身份</h2>
       <div id="loginError" class="notice error hidden"></div>
       <label id="studentIdLabel" data-i18n="student_id">學號</label>
       <input type="text" id="studentId" autocomplete="off" />
-      <label data-i18n="upload_password">上傳密碼</label>
+      <label data-i18n="login_password_label">密碼（預設為學號）</label>
       <input type="password" id="uploadPassword" autocomplete="off" />
       <div class="btn-row">
         <button class="btn" id="verifyBtn" data-i18n="verify_btn">驗證</button>
       </div>
+      <p class="subtitle"><a href="#" id="changeCourseLink" data-i18n="change_course_link">重新選擇學年度／課程</a></p>
     </div>
 
     <!-- Step B: submit work (name + title + url), shown after verification -->
@@ -107,7 +122,7 @@
       <div id="submitError" class="notice error hidden"></div>
 
       <label data-i18n="student_name">姓名</label>
-      <input type="text" id="studentName" autocomplete="off" />
+      <input type="text" id="studentName" autocomplete="off" readonly />
 
       <div class="type-tabs">
         <div class="type-tab" data-type="text" data-i18n="type_text">文字</div>

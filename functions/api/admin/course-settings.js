@@ -32,7 +32,6 @@ export async function onRequestGet({ request, env }) {
 const ALLOWED_KEYS = [
   "course_name",
   "class_size",
-  "upload_password",
   "reviews_per_student",
   "id_label",
   "course_goal",

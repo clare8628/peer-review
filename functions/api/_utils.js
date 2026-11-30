@@ -45,11 +45,6 @@ export async function requireAdmin(request, db) {
   return true;
 }
 
-export async function requireUploadAuth(uploadPassword, db) {
-  const settings = await getSettings(db);
-  return uploadPassword === settings.upload_password;
-}
-
 // Fisher-Yates shuffle
 export function shuffle(arr) {
   const a = arr.slice();

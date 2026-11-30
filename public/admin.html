@@ -106,11 +106,6 @@
             <textarea id="setCourseGoal" style="min-height:70px;"></textarea>
           </div>
           <div>
-            <label>上傳密碼（給學生）</label>
-            <div class="password-wrap">
-              <input type="password" id="setUploadPassword" />
-              <button type="button" class="eye-toggle" data-target="setUploadPassword" aria-label="toggle password visibility">👁</button>
-            </div>
             <label>教師帳號</label>
             <input type="text" id="setAdminUsername" />
             <label>教師密碼</label>
@@ -142,6 +137,23 @@
           <label>互評完成進度</label>
           <div class="progress-bar"><div id="assignProgressFill" style="width:0%"></div></div>
           <p class="subtitle" id="assignProgressText"></p>
+        </div>
+      </div>
+
+      <!-- Simulate student login & voting (teacher testing tool) -->
+      <div class="card" id="simulateCard">
+        <h2>模擬學生登入與投票</h2>
+        <p class="subtitle">老師可挑選一位已上傳作業的學生，模擬其登入後的互評畫面並代為投票，方便測試互評流程是否正常。</p>
+        <div style="display:flex; gap:8px;">
+          <select id="simulateStudentSelect" style="flex:1;"></select>
+          <button class="btn" id="simulateLoginBtn">模擬登入</button>
+        </div>
+        <div id="simulatePanel" class="hidden" style="margin-top:16px;">
+          <div class="session-id-banner">
+            <span id="simulateIdentityText"></span>
+          </div>
+          <div id="simulateReviewNotReady" class="notice info hidden">此學生尚未開放互評，或目前沒有分配到的任務。</div>
+          <div id="simulateReviewList"></div>
         </div>
       </div>
 

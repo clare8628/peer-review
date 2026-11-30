@@ -14,7 +14,6 @@ const ALLOWED_KEYS = [
   "semester",
   "course_name",
   "class_size",
-  "upload_password",
   "admin_username",
   "admin_password",
   "reviews_per_student",

@@ -1,10 +1,12 @@
 import { json, optionsResponse } from "./_utils.js";
+import { syncGroupstuCourses } from "./_groupstu.js";
 
 export async function onRequestOptions() {
   return optionsResponse();
 }
 
 export async function onRequestGet({ env }) {
+  await syncGroupstuCourses(env.DB);
   const { results } = await env.DB.prepare(
     "SELECT id, name, created_at FROM semesters ORDER BY created_at DESC"
   ).all();
