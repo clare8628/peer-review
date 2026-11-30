@@ -192,78 +192,80 @@ async function showCourseSelector() {
       await displayCoursesAsCards(defaultSemesterId);
     }
   } catch (e) {}
-
-  $("semesterSelect").addEventListener("change", async (e) => {
-    const semesterId = parseInt(e.target.value, 10);
-    if (!semesterId) {
-      $("courseListContainer").style.display = "none";
-      return;
-    }
-    await displayCoursesAsCards(semesterId);
-  });
-
-  $("createSemesterBtn").addEventListener("click", async () => {
-    const name = prompt("請輸入新學期名稱（例如：115學年度第1學期）");
-    if (!name || !name.trim()) return;
-    const res = await fetch(`${API}/admin/semesters`, {
-      method: "POST",
-      headers: authHeaders(),
-      body: JSON.stringify({ name: name.trim() }),
-    });
-    const data = await res.json();
-    if (data.ok) {
-      await showCourseSelector();
-    } else {
-      alert(data.error === "duplicate_name" ? "此學期已存在" : "建立失敗");
-    }
-  });
-
-  $("createCourseBtn").addEventListener("click", async () => {
-    const semesterId = parseInt($("semesterSelect").value, 10);
-    if (!semesterId) {
-      alert("請先選擇學期");
-      return;
-    }
-    const name = prompt("請輸入新課程名稱（例如：網路行銷）");
-    if (!name || !name.trim()) return;
-    const res = await fetch(`${API}/admin/courses`, {
-      method: "POST",
-      headers: authHeaders(),
-      body: JSON.stringify({ semester_id: semesterId, name: name.trim() }),
-    });
-    const data = await res.json();
-    if (data.ok) {
-      await showCourseSelector();
-    } else {
-      alert(data.error === "duplicate_course" ? "此課程已存在" : "建立失敗");
-    }
-  });
-
-  $("selectCourseBtn").addEventListener("click", async () => {
-    const courseId = parseInt($("courseSelect").value, 10);
-    const semesterId = parseInt($("semesterSelect").value, 10);
-    if (!courseId) {
-      alert("請選擇課程");
-      return;
-    }
-
-    // 保存預設學期到遠程設置
-    if (semesterId) {
-      try {
-        await fetch(`${API}/admin/settings`, {
-          method: "POST",
-          headers: authHeaders(),
-          body: JSON.stringify({ default_semester_id: semesterId }),
-        });
-      } catch (e) {}
-    }
-
-    currentCourseId = courseId;
-    sessionStorage.setItem("currentCourseId", courseId);
-    localStorage.setItem("currentCourseId", courseId);
-    enterDashboard();
-  });
 }
+
+// Bind course-selector controls once at startup (not inside showCourseSelector)
+// so repeated "切換課程" clicks don't stack duplicate listeners and API calls.
+$("semesterSelect").addEventListener("change", async (e) => {
+  const semesterId = parseInt(e.target.value, 10);
+  if (!semesterId) {
+    $("courseListContainer").style.display = "none";
+    return;
+  }
+  await displayCoursesAsCards(semesterId);
+});
+
+$("createSemesterBtn").addEventListener("click", async () => {
+  const name = prompt("請輸入新學期名稱（例如：115學年度第1學期）");
+  if (!name || !name.trim()) return;
+  const res = await fetch(`${API}/admin/semesters`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ name: name.trim() }),
+  });
+  const data = await res.json();
+  if (data.ok) {
+    await showCourseSelector();
+  } else {
+    alert(data.error === "duplicate_name" ? "此學期已存在" : "建立失敗");
+  }
+});
+
+$("createCourseBtn").addEventListener("click", async () => {
+  const semesterId = parseInt($("semesterSelect").value, 10);
+  if (!semesterId) {
+    alert("請先選擇學期");
+    return;
+  }
+  const name = prompt("請輸入新課程名稱（例如：網路行銷）");
+  if (!name || !name.trim()) return;
+  const res = await fetch(`${API}/admin/courses`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ semester_id: semesterId, name: name.trim() }),
+  });
+  const data = await res.json();
+  if (data.ok) {
+    await showCourseSelector();
+  } else {
+    alert(data.error === "duplicate_course" ? "此課程已存在" : "建立失敗");
+  }
+});
+
+$("selectCourseBtn").addEventListener("click", async () => {
+  const courseId = parseInt($("courseSelect").value, 10);
+  const semesterId = parseInt($("semesterSelect").value, 10);
+  if (!courseId) {
+    alert("請選擇課程");
+    return;
+  }
+
+  // 保存預設學期到遠程設置
+  if (semesterId) {
+    try {
+      await fetch(`${API}/admin/settings`, {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ default_semester_id: semesterId }),
+      });
+    } catch (e) {}
+  }
+
+  currentCourseId = courseId;
+  sessionStorage.setItem("currentCourseId", courseId);
+  localStorage.setItem("currentCourseId", courseId);
+  enterDashboard();
+});
 
 function setGroupingToggle(value) {
   document.querySelectorAll(".grouping-toggle-btn").forEach((btn) => {
