@@ -694,3 +694,90 @@ table.stats-table th { color: var(--text-muted); font-weight: 600; }
   opacity: 0.5;
   cursor: default;
 }
+
+/* Admin right-panel dual tabs & synced student roster */
+.right-tabs {
+  display: flex;
+  gap: 8px;
+  border-bottom: 2px solid var(--border);
+  margin-bottom: 16px;
+}
+.right-tab-btn {
+  padding: 10px 16px;
+  border: none;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.right-tab-btn:hover { color: var(--title); }
+.right-tab-btn.active {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+}
+.tab-count {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: #eef2ff;
+  color: var(--primary);
+}
+.roster-summary-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.roster-kpi {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s, background 0.15s;
+}
+.roster-kpi:hover { border-color: var(--primary); }
+.roster-kpi.active {
+  border-color: var(--primary);
+  background: #f5f7ff;
+}
+.roster-kpi .kpi-label { font-size: 12px; color: var(--muted); }
+.roster-kpi strong { font-size: 20px; color: var(--title); margin-top: 2px; }
+.roster-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.roster-toolbar input {
+  max-width: 240px;
+  margin: 0;
+}
+.roster-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.roster-badge.synced { background: #f1f5f9; color: #475569; }
+.roster-badge.submitted { background: #fef3c7; color: #92400e; }
+.roster-badge.can-vote { background: #dbeafe; color: #1d4ed8; }
+.roster-badge.done { background: #dcfce7; color: #166534; }
+@media (max-width: 640px) {
+  .roster-summary-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

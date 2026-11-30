@@ -169,25 +169,70 @@
 
     <div class="dashboard-right" id="dashboardRight">
 
-      <!-- Stats -->
+      <!-- Stats & Synced Roster (Dual Tabs) -->
       <div class="card" id="statsCard">
-        <h2>成績與回饋統計</h2>
-        <div style="overflow-x:auto;">
-          <table class="stats-table" id="statsTable">
-            <thead>
-              <tr>
-                <th id="statsIdHeader">學號</th>
-                <th id="statsNameHeader">姓名</th>
-                <th>類型</th>
-                <th>標題</th>
-                <th>平均星等</th>
-                <th>已收評論數</th>
-                <th>留言</th>
-                <th>操作</th>
-              </tr>
-            </thead>
-            <tbody id="statsBody"></tbody>
-          </table>
+        <div class="right-tabs">
+          <button type="button" class="right-tab-btn active" id="tabStatsBtn" data-tab="stats">成績與回饋統計</button>
+          <button type="button" class="right-tab-btn" id="tabRosterBtn" data-tab="roster">同步名單與投票狀態 <span class="tab-count" id="rosterTabCount">0</span></button>
+        </div>
+
+        <div id="statsTabPanel">
+          <div style="overflow-x:auto;">
+            <table class="stats-table" id="statsTable">
+              <thead>
+                <tr>
+                  <th id="statsIdHeader">學號</th>
+                  <th id="statsNameHeader">姓名</th>
+                  <th>類型</th>
+                  <th>標題</th>
+                  <th>平均星等</th>
+                  <th>已收評論數</th>
+                  <th>留言</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="statsBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="rosterTabPanel" class="hidden">
+          <div class="roster-summary-bar" id="rosterSummaryBar">
+            <button type="button" class="roster-kpi active" data-filter="all">
+              <span class="kpi-label">已同步（可登入）</span>
+              <strong id="kpiTotal">0</strong>
+            </button>
+            <button type="button" class="roster-kpi" data-filter="submitted">
+              <span class="kpi-label">已繳交作品</span>
+              <strong id="kpiSubmitted">0</strong>
+            </button>
+            <button type="button" class="roster-kpi" data-filter="can_vote">
+              <span class="kpi-label">可投票（已分配）</span>
+              <strong id="kpiCanVote">0</strong>
+            </button>
+            <button type="button" class="roster-kpi" data-filter="done">
+              <span class="kpi-label">已完成投票</span>
+              <strong id="kpiDone">0</strong>
+            </button>
+          </div>
+          <div class="roster-toolbar">
+            <input type="text" id="rosterSearchInput" placeholder="搜尋學號或姓名…" />
+            <span class="subtitle" id="rosterLinkHint" style="margin:0;"></span>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="stats-table" id="rosterTable">
+              <thead>
+                <tr>
+                  <th>學號</th>
+                  <th>姓名</th>
+                  <th>同步／登入</th>
+                  <th>繳交狀態</th>
+                  <th>投票資格與進度</th>
+                </tr>
+              </thead>
+              <tbody id="rosterBody"></tbody>
+            </table>
+          </div>
         </div>
       </div>
 

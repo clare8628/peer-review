@@ -482,6 +482,79 @@ $("generateBtn").addEventListener("click", async () => {
   }
 });
 
+let lastRoster = [];
+let rosterFilter = "all";
+let rosterSearch = "";
+
+function renderRoster() {
+  const tbody = $("rosterBody");
+  if (!tbody) return;
+  const q = rosterSearch.trim().toLowerCase();
+  const filtered = lastRoster.filter((s) => {
+    if (rosterFilter === "submitted" && !s.submitted) return false;
+    if (rosterFilter === "can_vote" && !(s.assignedTotal > 0)) return false;
+    if (rosterFilter === "done" && s.status !== "done") return false;
+    if (q) {
+      const idMatch = String(s.studentId || "").toLowerCase().includes(q);
+      const nameMatch = String(s.name || "").toLowerCase().includes(q);
+      if (!idMatch && !nameMatch) return false;
+    }
+    return true;
+  });
+
+  tbody.innerHTML = "";
+  if (filtered.length === 0) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td colspan="5" style="text-align:center;color:var(--muted);padding:18px;">目前無符合條件的學生資料</td>`;
+    tbody.appendChild(tr);
+    return;
+  }
+
+  filtered.forEach((s) => {
+    const tr = document.createElement("tr");
+    let voteBadge = `<span class="roster-badge synced">尚不可投票（未繳交）</span>`;
+    if (s.status === "done") {
+      voteBadge = `<span class="roster-badge done">✅ 已完成投票 (${s.assignedDone}/${s.assignedTotal})</span>`;
+    } else if (s.status === "can_vote") {
+      voteBadge = `<span class="roster-badge can-vote">🗳️ 可投票 (${s.assignedDone}/${s.assignedTotal})</span>`;
+    } else if (s.status === "submitted") {
+      voteBadge = `<span class="roster-badge submitted">📤 已繳交（待分配）</span>`;
+    }
+    tr.innerHTML = `
+      <td>${escapeHtml(s.studentId)}</td>
+      <td>${escapeHtml(s.name)}</td>
+      <td><span class="roster-badge done">✅ 已同步</span></td>
+      <td>${s.submitted ? "已繳交" : '<span style="color:var(--muted);">未繳交</span>'}</td>
+      <td>${voteBadge}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function setRightTab(tab) {
+  const isRoster = tab === "roster";
+  $("tabStatsBtn").classList.toggle("active", !isRoster);
+  $("tabRosterBtn").classList.toggle("active", isRoster);
+  $("statsTabPanel").classList.toggle("hidden", isRoster);
+  $("rosterTabPanel").classList.toggle("hidden", !isRoster);
+}
+
+$("tabStatsBtn").addEventListener("click", () => setRightTab("stats"));
+$("tabRosterBtn").addEventListener("click", () => setRightTab("roster"));
+
+document.querySelectorAll(".roster-kpi").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    rosterFilter = btn.dataset.filter || "all";
+    document.querySelectorAll(".roster-kpi").forEach((b) => b.classList.toggle("active", b === btn));
+    renderRoster();
+  });
+});
+
+$("rosterSearchInput").addEventListener("input", (e) => {
+  rosterSearch = e.target.value || "";
+  renderRoster();
+});
+
 async function loadStats() {
   const url = currentCourseId
     ? `${API}/admin/stats?course_id=${currentCourseId}`
@@ -492,6 +565,17 @@ async function loadStats() {
 
   lastSubmissionCount = data.submissionCount || 0;
   lastStatsItems = data.items || [];
+  lastRoster = data.roster || [];
+  const rs = data.rosterSummary || { total: lastRoster.length, submitted: 0, canVote: 0, done: 0, isLinked: false };
+  $("rosterTabCount").textContent = rs.total;
+  $("kpiTotal").textContent = rs.total;
+  $("kpiSubmitted").textContent = rs.submitted;
+  $("kpiCanVote").textContent = rs.canVote;
+  $("kpiDone").textContent = rs.done;
+  $("rosterLinkHint").textContent = rs.isLinked
+    ? "已連結 groupstu，學生可直接以分組系統帳密登入"
+    : "本機課程（未連結 groupstu）";
+  renderRoster();
   $("submissionCount").textContent = data.submissionCount;
   const pct = data.totalAssignments ? Math.round((data.completedAssignments / data.totalAssignments) * 100) : 0;
   $("assignProgressFill").style.width = pct + "%";
