@@ -18,6 +18,7 @@
       <button class="lang-tab" data-lang="zh">中文</button>
       <button class="lang-tab" data-lang="en">EN</button>
     </div>
+    <button class="lang-toggle hidden" id="systemSettingsBtn">⚙️ 系統設定</button>
     <button class="lang-toggle hidden" id="switchCourseBtn">切換課程</button>
     <button class="lang-toggle hidden" id="logoutBtn">登出</button>
   </div>
@@ -112,17 +113,10 @@
             <textarea id="setCourseGoal" style="min-height:70px;"></textarea>
           </div>
           <div>
-            <label>教師帳號</label>
-            <input type="text" id="setAdminUsername" />
-            <label>教師密碼</label>
-            <div class="password-wrap">
-              <input type="password" id="setAdminPassword" />
-              <button type="button" class="eye-toggle" data-target="setAdminPassword" aria-label="toggle password visibility">👁</button>
-            </div>
             <label>每組需互評份數</label>
             <input type="text" id="setReviewsPerStudent" placeholder="留空 = 目前作品數－1" />
             <label>課程公告</label>
-            <textarea id="setAnnouncement" style="min-height:70px;"></textarea>
+            <textarea id="setAnnouncement" style="min-height:110px;"></textarea>
           </div>
         </div>
         <div class="btn-row" style="align-items:center;">
@@ -240,6 +234,28 @@
 
   </div>
 
+</div>
+
+<!-- System Settings Modal (global settings shared across all courses) -->
+<div class="modal-overlay hidden" id="systemSettingsModal">
+  <div class="modal-box card">
+    <div class="modal-header">
+      <h2 style="margin:0;">⚙️ 系統設定</h2>
+      <button type="button" class="modal-close-btn" id="closeSystemSettingsBtn" aria-label="close">✕</button>
+    </div>
+    <p class="subtitle" style="margin-top:4px;">以下為全站共通設定，變更後將套用於所有學期與課程。</p>
+    <label>教師帳號</label>
+    <input type="text" id="sysAdminUsername" autocomplete="off" />
+    <label>教師密碼</label>
+    <div class="password-wrap">
+      <input type="password" id="sysAdminPassword" autocomplete="off" />
+      <button type="button" class="eye-toggle" data-target="sysAdminPassword" aria-label="toggle password visibility">👁</button>
+    </div>
+    <div class="btn-row" style="align-items:center; margin-top:16px;">
+      <button type="button" class="btn" id="saveSystemSettingsBtn">儲存系統設定</button>
+      <span id="sysSettingsNotice" class="save-inline-notice hidden"></span>
+    </div>
+  </div>
 </div>
 
 <script src="/i18n.js"></script>

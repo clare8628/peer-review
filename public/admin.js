@@ -12,23 +12,13 @@ function authHeaders() {
   };
 }
 
-async function loadCourseInfo() {
-  try {
-    if (currentCourseId) {
-      const res = await fetch(`${API}/admin/course-settings?course_id=${currentCourseId}`, {
-        headers: authHeaders(),
-      });
-      const data = await res.json();
-      if (data.ok) {
-        const s = data.settings;
-        $("courseSub").textContent = `${s.course_name || ""} · 課程ID: ${currentCourseId}`;
-      }
-    } else {
-      const res = await fetch(`${API}/settings`);
-      const data = await res.json();
-      $("courseSub").textContent = `${data.course_name || ""} · ${data.semester || ""}`;
-    }
-  } catch (e) {}
+// Single pure-client helper to keep header subtitle in sync with zero extra API calls.
+function updateCourseSub(semester, courseName, courseId) {
+  const parts = [];
+  if (semester) parts.push(semester);
+  if (courseName) parts.push(courseName);
+  if (courseId) parts.push(`課程ID: ${courseId}`);
+  $("courseSub").textContent = parts.join(" · ");
 }
 
 document.querySelectorAll(".eye-toggle").forEach((btn) => {
@@ -63,6 +53,67 @@ $("adminLoginBtn").addEventListener("click", async () => {
     enterDashboard();
   } else {
     await showCourseSelector();
+  }
+});
+
+function showSysSettingsNotice(success, message) {
+  const el = $("sysSettingsNotice");
+  el.textContent = message;
+  el.classList.remove("hidden", "success", "error");
+  el.classList.add(success ? "success" : "error");
+  clearTimeout(showSysSettingsNotice._t);
+  showSysSettingsNotice._t = setTimeout(() => el.classList.add("hidden"), 3000);
+}
+
+function openSystemSettingsModal() {
+  $("sysAdminUsername").value = adminUsername || "";
+  $("sysAdminPassword").value = adminPassword || "";
+  $("sysAdminPassword").type = "password";
+  $("sysSettingsNotice").classList.add("hidden");
+  $("systemSettingsModal").classList.remove("hidden");
+}
+
+function closeSystemSettingsModal() {
+  $("systemSettingsModal").classList.add("hidden");
+}
+
+$("systemSettingsBtn").addEventListener("click", openSystemSettingsModal);
+$("closeSystemSettingsBtn").addEventListener("click", closeSystemSettingsModal);
+$("systemSettingsModal").addEventListener("click", (e) => {
+  if (e.target === $("systemSettingsModal")) closeSystemSettingsModal();
+});
+
+$("saveSystemSettingsBtn").addEventListener("click", async () => {
+  const nextUser = $("sysAdminUsername").value.trim();
+  const nextPw = $("sysAdminPassword").value.trim();
+  if (!nextUser || !nextPw) {
+    showSysSettingsNotice(false, "請填寫教師帳號與密碼");
+    return;
+  }
+  $("saveSystemSettingsBtn").disabled = true;
+  try {
+    const res = await fetch(`${API}/admin/settings`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({
+        admin_username: nextUser,
+        admin_password: nextPw,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      showSysSettingsNotice(false, "儲存失敗，請再試一次");
+      return;
+    }
+    adminUsername = nextUser;
+    adminPassword = nextPw;
+    sessionStorage.setItem("adminUsername", adminUsername);
+    sessionStorage.setItem("adminPassword", adminPassword);
+    showSysSettingsNotice(true, "系統設定已儲存！");
+  } catch (e) {
+    showSysSettingsNotice(false, "儲存失敗，請檢查網路連線");
+  } finally {
+    $("saveSystemSettingsBtn").disabled = false;
   }
 });
 
@@ -171,6 +222,10 @@ async function displayCoursesAsCards(semesterId) {
 async function showCourseSelector() {
   $("adminLoginCard").classList.add("hidden");
   $("courseSelectorCard").style.display = "block";
+  $("systemSettingsBtn").classList.remove("hidden");
+  $("logoutBtn").classList.remove("hidden");
+  $("switchCourseBtn").classList.add("hidden");
+  $("courseSub").textContent = "請選擇要管理的課程";
 
   const semesters = await loadSemesters();
   const semesterSelect = $("semesterSelect");
@@ -289,6 +344,7 @@ async function enterDashboard() {
   $("courseSelectorCard").style.display = "none";
   $("mainWrap").classList.add("wide");
   $("dashboard").classList.remove("hidden");
+  $("systemSettingsBtn").classList.remove("hidden");
   $("switchCourseBtn").classList.remove("hidden");
   $("logoutBtn").classList.remove("hidden");
   $("simulatePanel").classList.add("hidden");
@@ -310,8 +366,6 @@ async function loadSettings() {
   $("setSemester").value = data.semester || "";
   $("setCourseName").value = s.course_name || "";
   $("setClassSize").value = s.class_size || "";
-  $("setAdminUsername").value = sessionStorage.getItem("adminUsername") || "";
-  $("setAdminPassword").value = sessionStorage.getItem("adminPassword") || "";
   $("setReviewsPerStudent").value = s.reviews_per_student || "";
   $("setReviewsPerStudent").placeholder = `留空 = 自動 (${Math.max(1, lastSubmissionCount - 1)})`;
   const idLabel = s.id_label || "學號";
@@ -320,6 +374,8 @@ async function loadSettings() {
   $("statsNameHeader").textContent = idLabel === "組別" ? "組員" : "姓名";
   $("setCourseGoal").value = s.course_goal || "";
   $("setAnnouncement").value = s.announcement || "";
+
+  updateCourseSub(data.semester || "", s.course_name || "", currentCourseId);
 
   const courseUrl = `${location.origin}/?course=${currentCourseId}`;
   $("courseUrlDisplay").value = courseUrl;
@@ -398,9 +454,6 @@ $("saveSettingsBtn").addEventListener("click", async () => {
 
   $("saveSettingsBtn").disabled = true;
   try {
-    const adminUsername = $("setAdminUsername").value.trim();
-    const adminPassword = $("setAdminPassword").value.trim();
-
     const body = {
       course_id: currentCourseId,
       course_name: $("setCourseName").value.trim(),
@@ -410,22 +463,6 @@ $("saveSettingsBtn").addEventListener("click", async () => {
       course_goal: $("setCourseGoal").value.trim(),
       announcement: $("setAnnouncement").value.trim(),
     };
-
-    // Save global admin credentials if changed
-    if (adminUsername || adminPassword) {
-      const credRes = await fetch(`${API}/admin/settings`, {
-        method: "POST",
-        headers: authHeaders(),
-        body: JSON.stringify({
-          admin_username: adminUsername,
-          admin_password: adminPassword,
-        }),
-      });
-      if (!credRes.ok) {
-        showSaveNotice(false, "儲存失敗（管理員帳號）");
-        return;
-      }
-    }
 
     const res = await fetch(`${API}/admin/course-settings`, {
       method: "POST",
@@ -439,18 +476,14 @@ $("saveSettingsBtn").addEventListener("click", async () => {
       return;
     }
 
-    if (adminUsername) {
-      // Update session if admin credentials changed
-      sessionStorage.setItem("adminUsername", adminUsername);
-    }
-    if (adminPassword) {
-      sessionStorage.setItem("adminPassword", adminPassword);
-    }
+    // Immediately sync header subtitle & table labels locally (0 extra API calls)
+    updateCourseSub($("setSemester").value.trim(), body.course_name, currentCourseId);
+    $("statsIdHeader").textContent = body.id_label;
+    $("statsNameHeader").textContent = body.id_label === "組別" ? "組員" : "姓名";
+
     // Notify frontend to reload settings (for immediate grouping mode update)
     localStorage.setItem("settingsUpdated", Date.now().toString());
     showSaveNotice(true, "已儲存！");
-    await loadCourseInfo();
-    await loadSettings();
   } catch (e) {
     showSaveNotice(false, "儲存失敗，請檢查網路連線");
   } finally {
@@ -905,7 +938,6 @@ function escapeHtml(str) {
 })();
 
 (async function init() {
-  await loadCourseInfo();
   if (adminUsername && adminPassword) {
     const res = await fetch(`${API}/admin/login`, {
       method: "POST",

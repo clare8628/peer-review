@@ -781,3 +781,38 @@ table.stats-table th { color: var(--text-muted); font-weight: 600; }
 @media (max-width: 640px) {
   .roster-summary-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* System Settings Modal */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.48);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 1000;
+}
+.modal-overlay.hidden { display: none; }
+.modal-box {
+  width: 100%;
+  max-width: 440px;
+  margin: 0;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+}
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.modal-close-btn {
+  border: none;
+  background: transparent;
+  font-size: 18px;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+.modal-close-btn:hover { background: #f1f5f9; color: var(--title); }
