@@ -22,9 +22,8 @@ export async function onRequestGet({ request, env }) {
   ).bind(courseId).first();
 
   const semester = courseData?.semester_name || "";
-  // Fall back to the course's own name when no custom display name has
-  // been set in course_settings yet (e.g. a freshly created course).
-  if (!settings.course_name) settings.course_name = courseData?.course_name || "";
+  // Always prefer courses.name as the single source of truth for course name.
+  settings.course_name = courseData?.course_name || settings.course_name || "";
 
   return json({ ok: true, settings, semester });
 }
@@ -53,6 +52,15 @@ export async function onRequestPost({ request, env }) {
   const statements = [];
   for (const key of ALLOWED_KEYS) {
     if (body[key] !== undefined && (body[key] !== "" || CLEARABLE_KEYS.has(key))) {
+      if (key === "course_name") {
+        statements.push(
+          env.DB.prepare("UPDATE courses SET name = ? WHERE id = ?").bind(String(body[key]), courseId)
+        );
+        statements.push(
+          env.DB.prepare("UPDATE course_settings SET course_name = NULL WHERE course_id = ?").bind(courseId)
+        );
+        continue;
+      }
       // key is always drawn from the fixed ALLOWED_KEYS whitelist above,
       // never from request input, so interpolating it here is safe.
       statements.push(

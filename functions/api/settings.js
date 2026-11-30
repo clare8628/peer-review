@@ -49,7 +49,7 @@ export async function onRequestGet({ request, env }) {
 
   return json({
     semester: semester || settings.semester,
-    course_name: settings.course_name || courseTitle,
+    course_name: courseTitle || settings.course_name || "",
     class_size: settings.class_size,
     reviews_per_student: settings.reviews_per_student,
     id_label: settings.id_label,

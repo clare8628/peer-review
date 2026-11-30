@@ -69,8 +69,12 @@ export async function syncGroupstuCourses(db, { force = false } = {}) {
         semesterByName.set(s.name, s.id);
       }
 
+      const courseByExternalId = new Map();
+      const courseById = new Map();
       const courseByKey = new Map();
       for (const c of courseRes.results || []) {
+        if (c.external_course_id) courseByExternalId.set(String(c.external_course_id), c);
+        courseById.set(Number(c.id), c);
         courseByKey.set(`${c.semester_id}::${c.name}`, c);
       }
 
@@ -86,29 +90,55 @@ export async function syncGroupstuCourses(db, { force = false } = {}) {
         }
       }
 
-      // 2. Insert missing courses or update changed external_course_id only.
+      // 2. Insert missing courses (preserving groupstu's numeric course ID) or update changed fields.
       const courseStmts = [];
       const newCourseKeys = [];
       for (const gc of remote) {
         const semesterId = semesterByName.get(gc.year);
         if (!semesterId) continue;
+        const extId = String(gc.externalId);
+        const numericId = /^\d+$/.test(extId) ? parseInt(extId, 10) : null;
         const key = `${semesterId}::${gc.subject}`;
-        const existing = courseByKey.get(key);
+        const existing =
+          courseByExternalId.get(extId) ||
+          (numericId && courseById.get(numericId)?.external_course_id === extId ? courseById.get(numericId) : null) ||
+          courseByKey.get(key);
+
         if (!existing) {
-          courseStmts.push(
-            db
-              .prepare(
-                `INSERT INTO courses (semester_id, name, external_course_id) VALUES (?, ?, ?)
-                 ON CONFLICT(semester_id, name) DO UPDATE SET external_course_id = excluded.external_course_id`
-              )
-              .bind(semesterId, gc.subject, gc.externalId)
-          );
+          if (numericId && !courseById.has(numericId)) {
+            courseStmts.push(
+              db
+                .prepare(
+                  `INSERT INTO courses (id, semester_id, name, external_course_id) VALUES (?, ?, ?, ?)
+                   ON CONFLICT(semester_id, name) DO UPDATE SET external_course_id = excluded.external_course_id`
+                )
+                .bind(numericId, semesterId, gc.subject, extId)
+            );
+          } else {
+            courseStmts.push(
+              db
+                .prepare(
+                  `INSERT INTO courses (semester_id, name, external_course_id) VALUES (?, ?, ?)
+                   ON CONFLICT(semester_id, name) DO UPDATE SET external_course_id = excluded.external_course_id`
+                )
+                .bind(semesterId, gc.subject, extId)
+            );
+          }
           newCourseKeys.push({ semesterId, name: gc.subject });
-        } else if (existing.external_course_id !== gc.externalId) {
+        } else if (
+          existing.semester_id !== semesterId ||
+          existing.name !== gc.subject ||
+          existing.external_course_id !== extId
+        ) {
           courseStmts.push(
             db
-              .prepare("UPDATE courses SET external_course_id = ? WHERE id = ?")
-              .bind(gc.externalId, existing.id)
+              .prepare("UPDATE courses SET semester_id = ?, name = ?, external_course_id = ? WHERE id = ?")
+              .bind(semesterId, gc.subject, extId, existing.id)
+          );
+          courseStmts.push(
+            db
+              .prepare("UPDATE course_settings SET course_name = NULL WHERE course_id = ?")
+              .bind(existing.id)
           );
         }
       }
@@ -177,4 +207,79 @@ export async function groupstuLogin(externalCourseId, account, password) {
     return { ok: false, error: "login_failed" };
   }
   return { ok: true, studentId, name: student.name };
+}
+
+// Fetches the unmasked student roster for linked courses from groupstu's
+// protected internal endpoint and upserts them into local `students` +
+// updates `course_settings.class_size`. Passwords are never copied; login
+// remains delegated to groupstuLogin().
+export async function syncGroupstuStudents(db, env, { courseId = null } = {}) {
+  const secret = env && env.GROUPSTU_SYNC_SECRET;
+  if (!secret) {
+    return { ok: false, error: "sync_secret_not_configured" };
+  }
+
+  const linkedQuery = courseId
+    ? db.prepare("SELECT id, external_course_id FROM courses WHERE id = ? AND external_course_id IS NOT NULL").bind(courseId)
+    : db.prepare("SELECT id, external_course_id FROM courses WHERE external_course_id IS NOT NULL");
+  const { results: linkedCourses } = await linkedQuery.all();
+  if (!linkedCourses || linkedCourses.length === 0) {
+    return { ok: true, coursesSynced: 0, studentsSynced: 0 };
+  }
+
+  const singleExtId = courseId && linkedCourses.length === 1 ? linkedCourses[0].external_course_id : null;
+  const endpoint = singleExtId
+    ? `${GROUPSTU_BASE}/api/internal/students?courseId=${encodeURIComponent(singleExtId)}`
+    : `${GROUPSTU_BASE}/api/internal/students`;
+
+  const res = await fetch(endpoint, {
+    headers: { Authorization: `Bearer ${secret}` },
+  });
+  if (!res.ok) {
+    return { ok: false, error: `groupstu_sync_http_${res.status}` };
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!data.ok || !Array.isArray(data.courses)) {
+    return { ok: false, error: "groupstu_sync_invalid_response" };
+  }
+
+  const remoteById = new Map();
+  for (const rc of data.courses) {
+    remoteById.set(String(rc.id), rc);
+    if (rc.shortId != null) remoteById.set(String(rc.shortId), rc);
+  }
+
+  let coursesSynced = 0;
+  let studentsSynced = 0;
+
+  for (const local of linkedCourses) {
+    const rc = remoteById.get(String(local.external_course_id));
+    if (!rc || !Array.isArray(rc.students)) continue;
+
+    const stmts = rc.students
+      .filter((s) => s && s.id && s.name)
+      .map((s) =>
+        db
+          .prepare(
+            `INSERT INTO students (student_id, name, course_id) VALUES (?, ?, ?)
+             ON CONFLICT(course_id, student_id) DO UPDATE SET name = excluded.name`
+          )
+          .bind(String(s.id).trim(), String(s.name).trim(), local.id)
+      );
+
+    // Batch in chunks of 50 to stay well within D1 batch limits.
+    for (let i = 0; i < stmts.length; i += 50) {
+      await db.batch(stmts.slice(i, i + 50));
+    }
+
+    await db
+      .prepare("UPDATE course_settings SET class_size = ?, updated_at = datetime('now') WHERE course_id = ?")
+      .bind(String(stmts.length), local.id)
+      .run();
+
+    coursesSynced += 1;
+    studentsSynced += stmts.length;
+  }
+
+  return { ok: true, coursesSynced, studentsSynced };
 }

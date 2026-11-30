@@ -44,7 +44,10 @@
 
   <!-- Course Selector -->
   <div class="card" id="courseSelectorCard" style="display:none;">
-    <h2>選擇課程</h2>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+      <h2 style="margin:0;">選擇課程</h2>
+      <button type="button" class="btn" id="syncGroupstuCoursesBtn">🔄 從分組系統同步</button>
+    </div>
 
     <!-- Semester selector -->
     <div style="margin-bottom:24px;">
@@ -81,7 +84,10 @@
 
       <!-- Settings -->
       <div class="card" id="settingsCard">
-        <h2>課程設定</h2>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+          <h2 style="margin:0;">課程設定</h2>
+          <button type="button" class="btn" id="syncGroupstuStudentsBtn">🔄 同步分組系統名單</button>
+        </div>
         <div class="course-url-row" style="margin-bottom:18px;">
           <label>學生繳交網址</label>
           <div style="display:flex; gap:8px;">

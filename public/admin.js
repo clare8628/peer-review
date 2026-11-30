@@ -339,6 +339,48 @@ $("copyCourseUrlBtn").addEventListener("click", async () => {
   }
 });
 
+async function runGroupstuSync(btn, courseId = null) {
+  const original = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "同步中…";
+  try {
+    const res = await fetch(`${API}/admin/sync-groupstu`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify(courseId ? { course_id: courseId } : {}),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      throw new Error(data.error || "sync_failed");
+    }
+    const msg = `已同步 ${data.coursesSynced} 門課程、${data.studentsSynced} 位學生`;
+    if (courseId) {
+      await loadSettings();
+      await loadStats();
+      showSaveNotice(true, msg);
+    } else {
+      await showCourseSelector();
+      alert(msg);
+    }
+  } catch (e) {
+    const errMsg = `同步失敗：${e.message || "請稍後再試"}`;
+    if (courseId) showSaveNotice(false, errMsg);
+    else alert(errMsg);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = original;
+  }
+}
+
+$("syncGroupstuCoursesBtn").addEventListener("click", () => {
+  runGroupstuSync($("syncGroupstuCoursesBtn"), null);
+});
+
+$("syncGroupstuStudentsBtn").addEventListener("click", () => {
+  if (!currentCourseId) return;
+  runGroupstuSync($("syncGroupstuStudentsBtn"), currentCourseId);
+});
+
 function showSaveNotice(success, message) {
   const el = $("settingsSaved");
   el.textContent = message;
