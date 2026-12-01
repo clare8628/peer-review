@@ -495,11 +495,13 @@ async function loadAssignments() {
   $("reviewNotReady").classList.add("hidden");
 
   const items = data.items || [];
-  const doneCount = items.filter((i) => i.completed).length;
+  const doneCount = data.doneCount ?? items.filter((i) => i.completed).length;
+  const requiredReviews = data.requiredReviews ?? items.length;
+  const quotaReached = requiredReviews > 0 && doneCount >= requiredReviews;
   $("reviewProgressBlock").classList.remove("hidden");
-  const pct = items.length ? Math.round((doneCount / items.length) * 100) : 0;
+  const pct = requiredReviews ? Math.min(100, Math.round((doneCount / requiredReviews) * 100)) : 0;
   $("progressFill").style.width = pct + "%";
-  $("progressText").textContent = `${doneCount} / ${items.length}`;
+  $("progressText").textContent = `${doneCount} / ${requiredReviews}`;
 
   const list = $("reviewList");
   list.innerHTML = "";
@@ -525,12 +527,12 @@ async function loadAssignments() {
 
     const starsDiv = document.createElement("div");
     starsDiv.className = "stars";
-    let rating = 0;
+    let rating = Number(item.stars) || 0;
     for (let i = 1; i <= 5; i++) {
       const s = document.createElement("span");
       s.textContent = "★";
       s.dataset.value = i;
-      s.className = "star";
+      s.className = "star" + (i <= rating ? " on" : "");
       s.addEventListener("click", () => {
         rating = i;
         Array.from(starsDiv.children).forEach((c, idx) => {
@@ -546,13 +548,19 @@ async function loadAssignments() {
     el.appendChild(commentLabel);
 
     const commentBox = document.createElement("textarea");
+    commentBox.value = item.comment || "";
     el.appendChild(commentBox);
 
     const btnRow = document.createElement("div");
     btnRow.className = "btn-row";
     const submitBtn = document.createElement("button");
     submitBtn.className = "btn";
-    submitBtn.textContent = item.completed ? t("update_review_btn") : t("submit_review_btn");
+    if (!item.completed && quotaReached) {
+      submitBtn.textContent = `已達互評份數上限 (${requiredReviews} 份)`;
+      submitBtn.disabled = true;
+    } else {
+      submitBtn.textContent = item.completed ? t("update_review_btn") : t("submit_review_btn");
+    }
     submitBtn.addEventListener("click", async () => {
       if (!rating) return;
       submitBtn.disabled = true;
@@ -561,7 +569,8 @@ async function loadAssignments() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            assignmentId: item.assignmentId,
+            courseId,
+            submissionId: item.submissionId,
             studentId: session.studentId,
             stars: rating,
             comment: commentBox.value.trim(),
@@ -570,9 +579,14 @@ async function loadAssignments() {
         const d = await res2.json();
         if (d.ok) {
           await loadAssignments();
+        } else if (d.error === "cannot_review_own_group" || d.error === "cannot_review_self") {
+          alert("不可評分自己或同組組員的作品");
+        } else if (d.error === "review_quota_reached") {
+          alert(`已完成規定的 ${requiredReviews} 份互評`);
+          await loadAssignments();
         }
       } finally {
-        submitBtn.disabled = false;
+        if (item.completed || !quotaReached) submitBtn.disabled = false;
       }
     });
     btnRow.appendChild(submitBtn);

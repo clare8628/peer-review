@@ -14,21 +14,17 @@ export async function onRequestGet({ request, env }) {
   const queries = courseId
     ? [
         env.DB.prepare("SELECT * FROM submissions WHERE course_id = ? ORDER BY student_id ASC").bind(courseId),
-        env.DB.prepare("SELECT submission_id, stars, comment, created_at FROM reviews WHERE course_id = ? ORDER BY created_at ASC").bind(courseId),
-        env.DB.prepare(
-          "SELECT reviewer_student_id, COUNT(*) AS total, SUM(CASE WHEN completed = 1 THEN 1 ELSE 0 END) AS done FROM assignments WHERE course_id = ? GROUP BY reviewer_student_id"
-        ).bind(courseId),
+        env.DB.prepare("SELECT submission_id, reviewer_student_id, stars, comment, created_at FROM reviews WHERE course_id = ? ORDER BY created_at ASC").bind(courseId),
         env.DB.prepare(
           "SELECT student_id, name, group_name, is_leader, is_vice, created_at FROM students WHERE course_id = ? ORDER BY student_id ASC"
         ).bind(courseId),
-        env.DB.prepare("SELECT external_course_id FROM courses WHERE id = ?").bind(courseId),
+        env.DB.prepare(
+          "SELECT c.external_course_id, cs.assignment_generated, cs.reviews_per_student FROM courses c LEFT JOIN course_settings cs ON cs.course_id = c.id WHERE c.id = ?"
+        ).bind(courseId),
       ]
     : [
         env.DB.prepare("SELECT * FROM submissions ORDER BY student_id ASC"),
-        env.DB.prepare("SELECT submission_id, stars, comment, created_at FROM reviews ORDER BY created_at ASC"),
-        env.DB.prepare(
-          "SELECT reviewer_student_id, COUNT(*) AS total, SUM(CASE WHEN completed = 1 THEN 1 ELSE 0 END) AS done FROM assignments GROUP BY reviewer_student_id"
-        ),
+        env.DB.prepare("SELECT submission_id, reviewer_student_id, stars, comment, created_at FROM reviews ORDER BY created_at ASC"),
         env.DB.prepare(
           "SELECT student_id, name, group_name, is_leader, is_vice, created_at FROM students ORDER BY student_id ASC"
         ),
@@ -37,33 +33,13 @@ export async function onRequestGet({ request, env }) {
   const batchResults = await env.DB.batch(queries);
   const submissions = batchResults[0].results || [];
   const reviews = batchResults[1].results || [];
-  const assignRows = batchResults[2].results || [];
-  const studentRows = batchResults[3].results || [];
-  const courseRow = courseId ? (batchResults[4].results || [])[0] : null;
+  const studentRows = batchResults[2].results || [];
+  const courseRow = courseId ? (batchResults[3].results || [])[0] : null;
 
-  let totalAssignments = 0;
-  let completedAssignments = 0;
-  const assignByStudent = new Map();
-  for (const row of assignRows) {
-    const total = Number(row.total) || 0;
-    const done = Number(row.done) || 0;
-    totalAssignments += total;
-    completedAssignments += done;
-    assignByStudent.set(row.reviewer_student_id, { total, done });
-  }
+  const reviewOpen = !!(courseRow && (courseRow.assignment_generated === "1" || Number(courseRow.assignment_generated) === 1));
+  const configuredN = Number(courseRow && courseRow.reviews_per_student);
 
   const submittedIds = new Set(submissions.map((s) => s.student_id));
-
-  const reviewsBySubmission = {};
-  for (const r of reviews) {
-    if (!reviewsBySubmission[r.submission_id]) reviewsBySubmission[r.submission_id] = [];
-    reviewsBySubmission[r.submission_id].push({
-      stars: r.stars,
-      comment: r.comment,
-      created_at: r.created_at,
-    });
-  }
-
   const studentMetaById = new Map();
   for (const st of studentRows) {
     studentMetaById.set(st.student_id, {
@@ -73,10 +49,27 @@ export async function onRequestGet({ request, env }) {
     });
   }
 
+  const reviewsBySubmission = {};
+  const reviewCountByReviewer = new Map();
+  for (const r of reviews) {
+    if (!reviewsBySubmission[r.submission_id]) reviewsBySubmission[r.submission_id] = [];
+    reviewsBySubmission[r.submission_id].push({
+      stars: r.stars,
+      comment: r.comment,
+      created_at: r.created_at,
+    });
+    reviewCountByReviewer.set(r.reviewer_student_id, (reviewCountByReviewer.get(r.reviewer_student_id) || 0) + 1);
+  }
+
+  // Precompute submission counts per group so each student's eligible count is O(1).
+  const subsCountByGroup = new Map();
   const items = submissions.map((s) => {
     const rv = reviewsBySubmission[s.id] || [];
     const avg = rv.length ? rv.reduce((sum, x) => sum + x.stars, 0) / rv.length : null;
     const meta = studentMetaById.get(s.student_id) || { groupName: "", isLeader: false, isVice: false };
+    if (meta.groupName) {
+      subsCountByGroup.set(meta.groupName, (subsCountByGroup.get(meta.groupName) || 0) + 1);
+    }
     return {
       submissionId: s.id,
       studentId: s.student_id,
@@ -93,38 +86,54 @@ export async function onRequestGet({ request, env }) {
     };
   });
 
-  // Build unified synced student roster + group + voting eligibility status.
+  // Build unified synced student roster + group + free-choice voting status.
   const seenStudents = new Set();
   const roster = [];
+  let totalTargetReviews = 0;
+  let completedReviews = 0;
+
   const pushRoster = (studentId, name, groupName = "", isLeader = false, isVice = false) => {
     if (seenStudents.has(studentId)) return;
     seenStudents.add(studentId);
     const submitted = submittedIds.has(studentId);
-    const asg = assignByStudent.get(studentId) || { total: 0, done: 0 };
+    const grp = String(groupName || "").trim();
+    const excludedCount = grp
+      ? (subsCountByGroup.get(grp) || 0)
+      : (submitted ? 1 : 0);
+    const eligibleCount = Math.max(0, submissions.length - excludedCount);
+    const targetCount =
+      reviewOpen && eligibleCount > 0
+        ? (Number.isFinite(configuredN) && configuredN > 0 ? Math.min(configuredN, eligibleCount) : eligibleCount)
+        : 0;
+    const doneCount = reviewCountByReviewer.get(studentId) || 0;
+
+    if (targetCount > 0) {
+      totalTargetReviews += targetCount;
+      completedReviews += Math.min(doneCount, targetCount);
+    }
+
     let status = "synced";
-    if (asg.total > 0 && asg.done >= asg.total) status = "done";
-    else if (asg.total > 0) status = "can_vote";
+    if (targetCount > 0 && doneCount >= targetCount) status = "done";
+    else if (reviewOpen && targetCount > 0) status = "can_vote";
     else if (submitted) status = "submitted";
+
     roster.push({
       studentId,
       name,
-      groupName,
+      groupName: grp,
       isLeader: !!isLeader,
       isVice: !!isVice,
       submitted,
-      assignedTotal: asg.total,
-      assignedDone: asg.done,
+      assignedTotal: targetCount,
+      assignedDone: doneCount,
       status,
     });
   };
+
   for (const st of studentRows) pushRoster(st.student_id, st.name, st.group_name || "", st.is_leader, st.is_vice);
   for (const sub of submissions) pushRoster(sub.student_id, sub.student_name);
 
-  const groupNames = [...new Set(roster.map((r) => r.groupName).filter(Boolean))].sort((a, b) => {
-    const na = parseInt((a.match(/\d+/) || [])[0] || "9999", 10);
-    const nb = parseInt((b.match(/\d+/) || [])[0] || "9999", 10);
-    return na !== nb ? na - nb : a.localeCompare(b, "zh-Hant");
-  });
+  const groupNames = [...new Set(roster.map((r) => r.groupName).filter(Boolean))];
 
   const rosterSummary = {
     total: roster.length,
@@ -138,8 +147,9 @@ export async function onRequestGet({ request, env }) {
   return json({
     ok: true,
     items,
-    totalAssignments,
-    completedAssignments,
+    reviewOpen,
+    totalAssignments: totalTargetReviews,
+    completedAssignments: completedReviews,
     submissionCount: submissions.length,
     roster,
     rosterSummary,

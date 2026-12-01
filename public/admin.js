@@ -510,27 +510,47 @@ $("saveSettingsBtn").addEventListener("click", async () => {
   }
 });
 
-$("generateBtn").addEventListener("click", async () => {
-  $("generateBtn").disabled = true;
+let currentReviewOpen = false;
+
+function renderReviewToggleState() {
+  const btn = $("toggleReviewBtn");
+  const txt = $("reviewStatusText");
+  if (btn) {
+    btn.textContent = currentReviewOpen ? "⏸ 關閉互評" : "▶️ 開放互評";
+  }
+  if (txt) {
+    txt.textContent = currentReviewOpen
+      ? "目前狀態：🟢 已開放互評（學生可自由選評其他組作品）"
+      : "目前狀態：🔴 尚未開放互評";
+  }
+}
+
+$("toggleReviewBtn").addEventListener("click", async () => {
+  if (!currentCourseId) return;
+  $("toggleReviewBtn").disabled = true;
   try {
-    const res = await fetch(`${API}/admin/generate-assignments`, {
+    const nextOpen = !currentReviewOpen;
+    const res = await fetch(`${API}/admin/course-settings`, {
       method: "POST",
       headers: authHeaders(),
-      body: JSON.stringify({ course_id: currentCourseId }),
+      body: JSON.stringify({
+        course_id: currentCourseId,
+        assignment_generated: nextOpen ? "1" : "0",
+      }),
     });
-    const data = await res.json();
-    if (data.ok) {
-      $("assignNotice").textContent = `已產生 ${data.newAssignments} 筆新的互評任務`;
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.ok) {
+      currentReviewOpen = nextOpen;
+      renderReviewToggleState();
+      $("assignNotice").textContent = nextOpen ? "已開放自由選評互評！" : "已關閉互評";
       $("assignNotice").classList.remove("hidden");
       await loadStats();
     } else {
-      $("assignNotice").textContent = data.error === "not_enough_submissions"
-        ? "作業數量不足，至少需要 2 份作業才能互評"
-        : "發生錯誤";
+      $("assignNotice").textContent = "切換失敗，請再試一次";
       $("assignNotice").classList.remove("hidden");
     }
   } finally {
-    $("generateBtn").disabled = false;
+    $("toggleReviewBtn").disabled = false;
   }
 });
 
@@ -624,13 +644,15 @@ function renderRoster() {
 
   filtered.forEach((s) => {
     const tr = document.createElement("tr");
-    let voteBadge = `<span class="roster-badge synced">尚不可投票（未繳交）</span>`;
+    let voteBadge = currentReviewOpen
+      ? `<span class="roster-badge synced">尚無可評他組作品</span>`
+      : `<span class="roster-badge synced">互評尚未開放</span>`;
     if (s.status === "done") {
       voteBadge = `<span class="roster-badge done">✅ 已完成投票 (${s.assignedDone}/${s.assignedTotal})</span>`;
     } else if (s.status === "can_vote") {
       voteBadge = `<span class="roster-badge can-vote">🗳️ 可投票 (${s.assignedDone}/${s.assignedTotal})</span>`;
     } else if (s.status === "submitted") {
-      voteBadge = `<span class="roster-badge submitted">📤 已繳交（待分配）</span>`;
+      voteBadge = `<span class="roster-badge submitted">📤 已繳交（互評未開放）</span>`;
     }
     const groupCell = s.groupName
       ? `<span class="roster-badge group">${escapeHtml(s.groupName)}</span>`
@@ -692,6 +714,8 @@ async function loadStats() {
   lastSubmissionCount = data.submissionCount || 0;
   lastStatsItems = data.items || [];
   lastRoster = data.roster || [];
+  currentReviewOpen = !!data.reviewOpen;
+  renderReviewToggleState();
   const rs = data.rosterSummary || { total: lastRoster.length, groupCount: 0, submitted: 0, canVote: 0, done: 0, isLinked: false };
   $("rosterTabCount").textContent = rs.total;
   $("kpiTotal").textContent = rs.total;
@@ -707,7 +731,7 @@ async function loadStats() {
   const pct = data.totalAssignments ? Math.round((data.completedAssignments / data.totalAssignments) * 100) : 0;
   $("assignProgressFill").style.width = pct + "%";
   $("assignProgressText").textContent = `${data.completedAssignments} / ${data.totalAssignments}`;
-  populateSimulateSelect(lastStatsItems);
+  populateSimulateSelect(lastRoster.length ? lastRoster : lastStatsItems);
 
   const tbody = $("statsBody");
   tbody.innerHTML = "";
@@ -844,7 +868,9 @@ function populateSimulateSelect(items) {
   items.forEach((item) => {
     const opt = document.createElement("option");
     opt.value = item.studentId;
-    opt.textContent = `${item.studentId} ${item.studentName}`;
+    const displayName = item.name || item.studentName || "";
+    const grpPrefix = item.groupName ? `[${item.groupName}] ` : "";
+    opt.textContent = `${grpPrefix}${item.studentId} ${displayName}`;
     sel.appendChild(opt);
   });
   if (previous && items.some((i) => i.studentId === previous)) {
@@ -902,12 +928,12 @@ async function loadSimulateAssignments(studentId) {
 
     const starsDiv = document.createElement("div");
     starsDiv.className = "stars";
-    let rating = 0;
+    let rating = Number(item.stars) || 0;
     for (let i = 1; i <= 5; i++) {
       const s = document.createElement("span");
       s.textContent = "★";
       s.dataset.value = i;
-      s.className = "star";
+      s.className = "star" + (i <= rating ? " on" : "");
       s.addEventListener("click", () => {
         rating = i;
         Array.from(starsDiv.children).forEach((c, idx) => {
@@ -923,13 +949,22 @@ async function loadSimulateAssignments(studentId) {
     el.appendChild(commentLabel);
 
     const commentBox = document.createElement("textarea");
+    commentBox.value = item.comment || "";
     el.appendChild(commentBox);
 
     const btnRow = document.createElement("div");
     btnRow.className = "btn-row";
     const submitBtn = document.createElement("button");
     submitBtn.className = "btn";
-    submitBtn.textContent = item.completed ? "更新評分" : "送出評分";
+    const doneCount = data.doneCount ?? items.filter((i) => i.completed).length;
+    const requiredReviews = data.requiredReviews ?? items.length;
+    const quotaReached = requiredReviews > 0 && doneCount >= requiredReviews;
+    if (!item.completed && quotaReached) {
+      submitBtn.textContent = `已達上限 (${requiredReviews} 份)`;
+      submitBtn.disabled = true;
+    } else {
+      submitBtn.textContent = item.completed ? "更新評分" : "送出評分";
+    }
     submitBtn.addEventListener("click", async () => {
       if (!rating) return;
       submitBtn.disabled = true;
@@ -938,7 +973,8 @@ async function loadSimulateAssignments(studentId) {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            assignmentId: item.assignmentId,
+            courseId: currentCourseId,
+            submissionId: item.submissionId,
             studentId,
             stars: rating,
             comment: commentBox.value.trim(),
@@ -948,9 +984,11 @@ async function loadSimulateAssignments(studentId) {
         if (d.ok) {
           await loadSimulateAssignments(studentId);
           await loadStats();
+        } else if (d.error) {
+          alert(`送出失敗：${d.error}`);
         }
       } finally {
-        submitBtn.disabled = false;
+        if (item.completed || !quotaReached) submitBtn.disabled = false;
       }
     });
     btnRow.appendChild(submitBtn);

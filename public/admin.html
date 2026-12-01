@@ -121,13 +121,14 @@
         </div>
       </div>
 
-      <!-- Assignment generation -->
+      <!-- Peer review open/close toggle (free-choice random mode) -->
       <div class="card" id="assignCard">
-        <h2>互評分配</h2>
-        <p class="subtitle">目前已有 <span id="submissionCount">0</span> 份作業。點擊下方按鈕，系統會自動隨機分配互評名單（已分配過的學生不會重複分配，適合分批執行）。</p>
+        <h2>互評開放控制</h2>
+        <p class="subtitle">目前已有 <span id="submissionCount">0</span> 份作業。開放後採<strong>自由選評（隨機排列）</strong>，自動排除評分自己與同組組員，每人評滿設定份數即完成。</p>
+        <p class="subtitle" id="reviewStatusText" style="font-weight:600;"></p>
         <div id="assignNotice" class="notice success hidden"></div>
         <div class="btn-row">
-          <button class="btn" id="generateBtn">產生 / 更新互評分配</button>
+          <button class="btn" id="toggleReviewBtn">開放互評</button>
         </div>
         <div style="margin-top:16px;">
           <label>互評完成進度</label>
@@ -139,7 +140,7 @@
       <!-- Simulate student login & voting (teacher testing tool) -->
       <div class="card" id="simulateCard">
         <h2>模擬學生登入與投票</h2>
-        <p class="subtitle">老師可挑選一位已上傳作業的學生，模擬其登入後的互評畫面並代為投票，方便測試互評流程是否正常。</p>
+        <p class="subtitle">老師可挑選任一位已同步的學生，模擬其登入後的互評畫面（已自動排除本人與同組）並代為投票測試。</p>
         <div style="display:flex; gap:8px;">
           <select id="simulateStudentSelect" style="flex:1;"></select>
           <button class="btn" id="simulateLoginBtn">模擬登入</button>

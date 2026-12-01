@@ -35,6 +35,7 @@ const ALLOWED_KEYS = [
   "id_label",
   "course_goal",
   "announcement",
+  "assignment_generated",
 ];
 
 const CLEARABLE_KEYS = new Set(["course_goal", "announcement", "reviews_per_student"]);
