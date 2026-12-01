@@ -122,6 +122,45 @@ $("switchCourseBtn").addEventListener("click", async () => {
   await showCourseSelector();
 });
 
+function setPreviewMode(mode) {
+  const isMobile = mode === "mobile";
+  $("previewFrameWrap").classList.toggle("mobile", isMobile);
+  $("previewDesktopBtn").classList.toggle("active", !isMobile);
+  $("previewMobileBtn").classList.toggle("active", isMobile);
+}
+
+function openFrontendPreview() {
+  if (!currentCourseId) return;
+  const url = `/?course=${encodeURIComponent(currentCourseId)}`;
+  $("previewUrlLabel").textContent = `${location.origin}${url}`;
+  $("previewOpenNewTab").href = url;
+  $("frontendPreviewFrame").src = url;
+  setPreviewMode("desktop");
+  $("frontendPreviewModal").classList.remove("hidden");
+}
+
+function closeFrontendPreview() {
+  $("frontendPreviewModal").classList.add("hidden");
+  $("frontendPreviewFrame").src = "about:blank";
+}
+
+$("previewFrontendBtn").addEventListener("click", openFrontendPreview);
+$("closeFrontendPreviewBtn").addEventListener("click", closeFrontendPreview);
+$("frontendPreviewModal").addEventListener("click", (e) => {
+  if (e.target === $("frontendPreviewModal")) closeFrontendPreview();
+});
+$("previewDesktopBtn").addEventListener("click", () => setPreviewMode("desktop"));
+$("previewMobileBtn").addEventListener("click", () => setPreviewMode("mobile"));
+$("previewRefreshBtn").addEventListener("click", () => {
+  if (!currentCourseId) return;
+  $("frontendPreviewFrame").src = `/?course=${encodeURIComponent(currentCourseId)}`;
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (!$("frontendPreviewModal").classList.contains("hidden")) closeFrontendPreview();
+  if (!$("systemSettingsModal").classList.contains("hidden")) closeSystemSettingsModal();
+});
+
 $("logoutBtn").addEventListener("click", () => {
   sessionStorage.removeItem("adminUsername");
   sessionStorage.removeItem("adminPassword");
@@ -222,6 +261,7 @@ async function displayCoursesAsCards(semesterId) {
 async function showCourseSelector() {
   $("adminLoginCard").classList.add("hidden");
   $("courseSelectorCard").style.display = "block";
+  $("previewFrontendBtn").classList.add("hidden");
   $("systemSettingsBtn").classList.remove("hidden");
   $("logoutBtn").classList.remove("hidden");
   $("switchCourseBtn").classList.add("hidden");
@@ -344,6 +384,7 @@ async function enterDashboard() {
   $("courseSelectorCard").style.display = "none";
   $("mainWrap").classList.add("wide");
   $("dashboard").classList.remove("hidden");
+  $("previewFrontendBtn").classList.remove("hidden");
   $("systemSettingsBtn").classList.remove("hidden");
   $("switchCourseBtn").classList.remove("hidden");
   $("logoutBtn").classList.remove("hidden");

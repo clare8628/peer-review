@@ -18,6 +18,7 @@
       <button class="lang-tab" data-lang="zh">中文</button>
       <button class="lang-tab" data-lang="en">EN</button>
     </div>
+    <button class="lang-toggle hidden" id="previewFrontendBtn">👁 預覽前台</button>
     <button class="lang-toggle hidden" id="systemSettingsBtn">⚙️ 系統設定</button>
     <button class="lang-toggle hidden" id="switchCourseBtn">切換課程</button>
     <button class="lang-toggle hidden" id="logoutBtn">登出</button>
@@ -254,6 +255,28 @@
     <div class="btn-row" style="align-items:center; margin-top:16px;">
       <button type="button" class="btn" id="saveSystemSettingsBtn">儲存系統設定</button>
       <span id="sysSettingsNotice" class="save-inline-notice hidden"></span>
+    </div>
+  </div>
+</div>
+
+<!-- Frontend Preview Modal (lazy-loaded iframe, desktop/mobile switch) -->
+<div class="modal-overlay hidden" id="frontendPreviewModal">
+  <div class="modal-box card preview-modal-box">
+    <div class="modal-header preview-modal-header">
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <h2 style="margin:0;">👁 前台預覽</h2>
+        <span class="subtitle" id="previewUrlLabel" style="margin:0;"></span>
+      </div>
+      <div class="preview-controls">
+        <button type="button" class="preview-mode-btn active" id="previewDesktopBtn" data-mode="desktop">💻 桌機</button>
+        <button type="button" class="preview-mode-btn" id="previewMobileBtn" data-mode="mobile">📱 手機</button>
+        <button type="button" class="preview-mode-btn" id="previewRefreshBtn" title="重新載入前台預覽">🔄 重整</button>
+        <a class="preview-mode-btn" id="previewOpenNewTab" href="/" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">↗ 新分頁</a>
+        <button type="button" class="modal-close-btn" id="closeFrontendPreviewBtn" aria-label="close">✕</button>
+      </div>
+    </div>
+    <div class="preview-frame-wrap" id="previewFrameWrap">
+      <iframe id="frontendPreviewFrame" title="課程前台預覽" src="about:blank"></iframe>
     </div>
   </div>
 </div>
