@@ -390,8 +390,8 @@ async function loadSettings() {
   $("setSemester").value = data.semester || "";
   $("setCourseName").value = s.course_name || "";
   $("setClassSize").value = s.class_size || "";
-  $("setReviewsPerStudent").value = s.reviews_per_student || "";
-  $("setReviewsPerStudent").placeholder = `留空 = 自動 (${Math.max(1, lastSubmissionCount - 1)})`;
+  $("setReviewsPerStudent").value = s.reviews_per_student ?? "3";
+  $("setReviewsPerStudent").placeholder = `預設 3 份（留空 = 自動 ${Math.max(1, lastSubmissionCount - 1)} 份）`;
   $("statsIdHeader").textContent = "學號";
   $("statsNameHeader").textContent = "姓名";
   $("setCourseGoal").value = s.course_goal || "";

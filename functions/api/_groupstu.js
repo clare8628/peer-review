@@ -160,7 +160,7 @@ export async function syncGroupstuCourses(db, { force = false } = {}) {
           if (courseId) {
             settingsStmts.push(
               db
-                .prepare("INSERT INTO course_settings (course_id, id_label) VALUES (?, '學號') ON CONFLICT(course_id) DO NOTHING")
+                .prepare("INSERT INTO course_settings (course_id, id_label, reviews_per_student) VALUES (?, '學號', '3') ON CONFLICT(course_id) DO NOTHING")
                 .bind(courseId)
             );
           }
