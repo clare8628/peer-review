@@ -4,7 +4,7 @@
 // against groupstu's own API, and the semester/course list is imported
 // from groupstu rather than entered by the teacher.
 const GROUPSTU_BASE = "https://groupstu.clare8628.workers.dev";
-const SYNC_TTL_MS = 5 * 60 * 1000; // 5 minutes
+const SYNC_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const SYNC_SETTING_KEY = "groupstu_last_synced_at";
 
 // Per-isolate throttle + in-flight deduplication so concurrent requests don't
@@ -24,7 +24,7 @@ export async function fetchGroupstuCourses() {
 // Imports groupstu's current 學年度/課程 list into the local
 // semesters/courses tables, so the existing admin + student UI (which
 // already understands semesters/courses) can keep working unmodified.
-// Throttled to at most once every 5 minutes (both in-memory and in D1) and
+// Throttled to at most once every 24 hours (both in-memory and in D1) and
 // skips writes for semesters/courses that are already up to date.
 // Best-effort: if groupstu is unreachable, silently keeps serving
 // whatever was synced on a previous call.
