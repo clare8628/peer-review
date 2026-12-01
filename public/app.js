@@ -526,14 +526,27 @@ async function loadAssignments() {
   const items = data.items || [];
   const doneCount = data.doneCount ?? items.filter((i) => i.completed).length;
   const requiredReviews = data.requiredReviews ?? items.length;
+  const remaining = Math.max(0, requiredReviews - doneCount);
   const quotaReached = requiredReviews > 0 && doneCount >= requiredReviews;
   $("reviewProgressBlock").classList.remove("hidden");
   const pct = requiredReviews ? Math.min(100, Math.round((doneCount / requiredReviews) * 100)) : 0;
   $("progressFill").style.width = pct + "%";
-  $("progressText").textContent = `${doneCount} / ${requiredReviews}`;
+  $("progressText").textContent = `已評 ${doneCount} 份 ／ 還剩 ${remaining} 份未評（規定 ${requiredReviews} 份）`;
+
+  const openBtn = $("openReviewWorkspaceBtn");
+  if (openBtn) {
+    const q = new URLSearchParams();
+    if (courseId) q.set("course", courseId);
+    if (session && session.isSimulation) {
+      q.set("simulateStudentId", session.studentId);
+      if (session.name) q.set("simulateName", session.name);
+    }
+    openBtn.href = `/review.html${q.toString() ? "?" + q.toString() : ""}`;
+  }
 
   const list = $("reviewList");
   list.innerHTML = "";
+  return;
 
   items.forEach((item) => {
     const el = document.createElement("div");
@@ -832,5 +845,20 @@ async function trackPageView() {
   await loadCourseInfo();
   pickQuote();
   await loadGallery();
+
+  // Teacher simulation entry: ?simulateStudentId=...&simulateName=...&simulateAction=upload
+  const urlParams = new URLSearchParams(location.search);
+  const simSid = (urlParams.get("simulateStudentId") || "").trim();
+  const simName = (urlParams.get("simulateName") || "").trim();
+  const simAction = (urlParams.get("simulateAction") || "").trim();
+  if (simSid) {
+    session = { studentId: simSid, name: simName || simSid, isSimulation: true };
+    updateAuthButtonLabel();
+    if (simAction === "upload") {
+      await openModal();
+    }
+    return;
+  }
+
   updateAuthButtonLabel();
 })();

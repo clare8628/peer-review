@@ -13,12 +13,19 @@
     <h1>教師後台</h1>
     <p id="courseSub"></p>
   </div>
-  <div style="display:flex; gap:8px; align-items:center;">
+  <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
+    <div class="admin-sim-bar hidden" id="headerSimBar">
+      <span class="admin-sim-label">學生模擬登入</span>
+      <select id="headerSimStudentSelect" class="admin-sim-select" aria-label="選擇模擬學生"></select>
+      <button type="button" class="admin-sim-action-btn upload hidden" id="headerSimUploadBtn">📤 上傳作品</button>
+      <button type="button" class="admin-sim-action-btn hidden" id="headerSimReviewBtn">⭐ 互評投票</button>
+      <span class="admin-sim-role-hint hidden" id="headerSimRoleHint"></span>
+    </div>
     <div class="lang-group">
       <button class="lang-tab" data-lang="zh">中文</button>
       <button class="lang-tab" data-lang="en">EN</button>
     </div>
-    <button class="lang-toggle hidden" id="previewFrontendBtn">👁 預覽前台</button>
+    <button class="lang-toggle hidden" id="previewFrontendBtn">👁 模擬前台</button>
     <button class="lang-toggle hidden" id="systemSettingsBtn">⚙️ 系統設定</button>
     <button class="lang-toggle hidden" id="switchCourseBtn">切換課程</button>
     <button class="lang-toggle hidden" id="logoutBtn">登出</button>
@@ -266,7 +273,7 @@
   <div class="modal-box card preview-modal-box">
     <div class="modal-header preview-modal-header">
       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-        <h2 style="margin:0;">👁 前台預覽</h2>
+        <h2 style="margin:0;">👁 模擬前台</h2>
         <span class="subtitle" id="previewUrlLabel" style="margin:0;"></span>
       </div>
       <div class="preview-controls">

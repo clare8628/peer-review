@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>全螢幕同儕互評工作台 - 作業同儕互評平台</title>
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body class="review-page-body">
+
+<!-- Teacher simulation banner (only shown when ?simulateStudentId=... is present) -->
+<div id="simBanner" class="sim-banner hidden">
+  <span id="simBannerText">🧑‍🏫 教師模擬模式</span>
+  <button type="button" class="btn-ghost-light" id="simCloseBtn">關閉此分頁</button>
+</div>
+
+<!-- Sticky top header with live progress: 已評幾份 / 還剩幾份未評 -->
+<header class="review-topbar">
+  <div class="review-topbar-left">
+    <a href="/" id="backToCourseLink" class="review-back-btn">← 返回課程首頁</a>
+    <div class="review-title-wrap">
+      <h1 id="reviewCourseTitle">同儕互評工作台</h1>
+      <p id="reviewIdentitySub" class="review-identity-sub"></p>
+    </div>
+  </div>
+
+  <div class="review-progress-summary" id="reviewProgressSummary">
+    <div class="review-kpi-pills">
+      <span class="kpi-pill done">已評 <strong id="kpiDoneCount">0</strong> 份</span>
+      <span class="kpi-pill remain">還剩 <strong id="kpiRemainCount">0</strong> 份未評</span>
+      <span class="kpi-pill total">規定 <strong id="kpiRequiredCount">0</strong> 份</span>
+    </div>
+    <div class="review-progress-bar-wrap">
+      <div class="progress-bar"><div id="reviewProgressFill" style="width:0%"></div></div>
+    </div>
+  </div>
+</header>
+
+<!-- Notice area when not logged in or review not open -->
+<div id="reviewStateMessage" class="review-state-box hidden">
+  <h2 id="reviewStateTitle"></h2>
+  <p id="reviewStateDesc"></p>
+  <a href="/" id="reviewStateAction" class="btn">返回課程首頁</a>
+</div>
+
+<!-- Main 2-column full-screen workspace -->
+<main id="reviewWorkspace" class="review-workspace hidden">
+  <!-- Left: submission list & filter -->
+  <aside class="review-sidebar">
+    <div class="review-filter-tabs" id="reviewFilterTabs">
+      <button type="button" class="filter-tab active" data-filter="all">全部 (<span id="countAll">0</span>)</button>
+      <button type="button" class="filter-tab" data-filter="pending">未評 (<span id="countPending">0</span>)</button>
+      <button type="button" class="filter-tab" data-filter="done">已評 (<span id="countDone">0</span>)</button>
+    </div>
+    <div class="review-anon-note">🔒 作者身份完全匿名，請安心客觀給予回饋。</div>
+    <div id="reviewSidebarList" class="review-sidebar-list"></div>
+  </aside>
+
+  <!-- Right: large work overview + star rating with guidance -->
+  <section class="review-detail-pane" id="reviewDetailPane">
+    <div class="review-detail-header">
+      <div>
+        <span id="detailStatusBadge" class="badge">待評分</span>
+        <h2 id="detailWorkTitle" class="detail-work-title">請從左側選擇一份作品</h2>
+      </div>
+      <div class="review-nav-btns">
+        <button type="button" class="btn secondary" id="prevWorkBtn">← 上一份</button>
+        <button type="button" class="btn secondary" id="nextWorkBtn">下一份 →</button>
+      </div>
+    </div>
+
+    <!-- Large work preview area -->
+    <div id="detailWorkPreview" class="detail-work-preview"></div>
+
+    <!-- Rating & feedback card -->
+    <div class="detail-rating-card" id="detailRatingCard">
+      <div class="rating-card-top">
+        <h3>給予星等與回饋</h3>
+        <span id="ratingEditedHint" class="rating-edited-hint hidden">● 有尚未儲存的變更</span>
+      </div>
+
+      <!-- Star guidance rubric -->
+      <div class="star-guide-box">
+        <div class="star-guide-header">💡 給星方向參考（點擊星星可隨時修改調整）</div>
+        <div class="star-guide-grid" id="starGuideGrid">
+          <div class="star-guide-item" data-star="1"><strong>1★</strong> 尚需大幅補強</div>
+          <div class="star-guide-item" data-star="2"><strong>2★</strong> 基本完成，尚有改進空間</div>
+          <div class="star-guide-item" data-star="3"><strong>3★</strong> 符合要求，表現平穩</div>
+          <div class="star-guide-item" data-star="4"><strong>4★</strong> 表現優良，內容有亮點</div>
+          <div class="star-guide-item" data-star="5"><strong>5★</strong> 非常傑出，值得學習</div>
+        </div>
+      </div>
+
+      <div class="star-picker-row">
+        <div class="stars stars-lg" id="detailStars" role="radiogroup" aria-label="評分星等"></div>
+        <div class="star-live-hint" id="starLiveHint">請點選 1 ～ 5 顆星</div>
+      </div>
+
+      <label for="detailComment">留言回饋（選填）</label>
+      <textarea id="detailComment" class="detail-comment-box" placeholder="寫下你對這份作品的具體肯定或改進建議…"></textarea>
+
+      <div id="detailActionMsg" class="notice hidden" style="margin-top:10px;"></div>
+
+      <div class="btn-row" style="margin-top:14px; align-items:center;">
+        <button type="button" class="btn" id="detailSubmitBtn">送出評分</button>
+        <button type="button" class="btn danger hidden" id="detailCancelBtn">取消此筆評分</button>
+        <span id="detailQuotaHint" class="subtitle" style="margin:0;"></span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="/review.js"></script>
+</body>
+</html>

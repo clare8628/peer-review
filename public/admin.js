@@ -129,9 +129,9 @@ function setPreviewMode(mode) {
   $("previewMobileBtn").classList.toggle("active", isMobile);
 }
 
-function openFrontendPreview() {
+function openFrontendPreview(customUrl) {
   if (!currentCourseId) return;
-  const url = `/?course=${encodeURIComponent(currentCourseId)}`;
+  const url = typeof customUrl === "string" && customUrl ? customUrl : `/?course=${encodeURIComponent(currentCourseId)}`;
   $("previewUrlLabel").textContent = `${location.origin}${url}`;
   $("previewOpenNewTab").href = url;
   $("frontendPreviewFrame").src = url;
@@ -144,7 +144,7 @@ function closeFrontendPreview() {
   $("frontendPreviewFrame").src = "about:blank";
 }
 
-$("previewFrontendBtn").addEventListener("click", openFrontendPreview);
+$("previewFrontendBtn").addEventListener("click", () => openFrontendPreview());
 $("closeFrontendPreviewBtn").addEventListener("click", closeFrontendPreview);
 $("frontendPreviewModal").addEventListener("click", (e) => {
   if (e.target === $("frontendPreviewModal")) closeFrontendPreview();
@@ -262,6 +262,7 @@ async function showCourseSelector() {
   $("adminLoginCard").classList.add("hidden");
   $("courseSelectorCard").style.display = "block";
   $("previewFrontendBtn").classList.add("hidden");
+  $("headerSimBar").classList.add("hidden");
   $("systemSettingsBtn").classList.remove("hidden");
   $("logoutBtn").classList.remove("hidden");
   $("switchCourseBtn").classList.add("hidden");
@@ -368,6 +369,7 @@ async function enterDashboard() {
   $("mainWrap").classList.add("wide");
   $("dashboard").classList.remove("hidden");
   $("previewFrontendBtn").classList.remove("hidden");
+  $("headerSimBar").classList.remove("hidden");
   $("systemSettingsBtn").classList.remove("hidden");
   $("switchCourseBtn").classList.remove("hidden");
   $("logoutBtn").classList.remove("hidden");
@@ -857,25 +859,128 @@ async function loadStats() {
 // real students hit — those endpoints only ever trust a studentId param,
 // so "simulating a login" just means the teacher picks a studentId from
 // the course roster and drives the same review UI on their behalf.
-function populateSimulateSelect(items) {
-  const sel = $("simulateStudentSelect");
-  const previous = sel.value;
-  sel.innerHTML = "";
-  if (!items.length) {
-    sel.innerHTML = '<option value="">（尚無學生上傳作業）</option>';
+let simRosterCache = [];
+
+function canSimulatedStudentUpload(student) {
+  if (!student) return false;
+  const grp = String(student.groupName || "").trim();
+  if (!grp) return true;
+  const groupHasLeader = simRosterCache.some(
+    (s) => String(s.groupName || "").trim() === grp && s.isLeader
+  );
+  if (!groupHasLeader) return true;
+  return !!student.isLeader;
+}
+
+function updateHeaderSimActions() {
+  const sel = $("headerSimStudentSelect");
+  const uploadBtn = $("headerSimUploadBtn");
+  const reviewBtn = $("headerSimReviewBtn");
+  const hint = $("headerSimRoleHint");
+  if (!sel || !uploadBtn || !reviewBtn || !hint) return;
+
+  const sid = sel.value;
+  if (!sid) {
+    uploadBtn.classList.add("hidden");
+    reviewBtn.classList.add("hidden");
+    hint.classList.add("hidden");
     return;
   }
-  items.forEach((item) => {
-    const opt = document.createElement("option");
-    opt.value = item.studentId;
+
+  const student = simRosterCache.find((i) => i.studentId === sid);
+  const canUpload = canSimulatedStudentUpload(student);
+
+  uploadBtn.classList.toggle("hidden", !canUpload);
+  reviewBtn.classList.remove("hidden");
+
+  if (!canUpload) {
+    hint.textContent = "組員（僅互評）";
+    hint.classList.remove("hidden");
+  } else if (student && student.isLeader) {
+    hint.textContent = "👑 組長";
+    hint.classList.remove("hidden");
+  } else {
+    hint.classList.add("hidden");
+  }
+}
+
+function populateSimulateSelect(items) {
+  simRosterCache = Array.isArray(items) ? items : [];
+  const sel = $("simulateStudentSelect");
+  const headerSel = $("headerSimStudentSelect");
+  const previous = sel.value;
+  const headerPrev = headerSel ? headerSel.value : "";
+
+  sel.innerHTML = "";
+  if (headerSel) headerSel.innerHTML = '<option value="">— 選擇學生 —</option>';
+
+  if (!simRosterCache.length) {
+    sel.innerHTML = '<option value="">（尚無學生名單）</option>';
+    updateHeaderSimActions();
+    return;
+  }
+
+  simRosterCache.forEach((item) => {
     const displayName = item.name || item.studentName || "";
     const grpPrefix = item.groupName ? `[${item.groupName}] ` : "";
-    opt.textContent = `${grpPrefix}${item.studentId} ${displayName}`;
+    const leaderMark = item.isLeader ? " 👑" : "";
+    const label = `${grpPrefix}${item.studentId} ${displayName}${leaderMark}`;
+
+    const opt = document.createElement("option");
+    opt.value = item.studentId;
+    opt.textContent = label;
     sel.appendChild(opt);
+
+    if (headerSel) {
+      const opt2 = document.createElement("option");
+      opt2.value = item.studentId;
+      opt2.textContent = label;
+      headerSel.appendChild(opt2);
+    }
   });
-  if (previous && items.some((i) => i.studentId === previous)) {
+
+  if (previous && simRosterCache.some((i) => i.studentId === previous)) {
     sel.value = previous;
   }
+  if (headerSel && headerPrev && simRosterCache.some((i) => i.studentId === headerPrev)) {
+    headerSel.value = headerPrev;
+  }
+  updateHeaderSimActions();
+}
+
+if ($("headerSimStudentSelect")) {
+  $("headerSimStudentSelect").addEventListener("change", updateHeaderSimActions);
+}
+
+if ($("headerSimUploadBtn")) {
+  $("headerSimUploadBtn").addEventListener("click", () => {
+    const sid = $("headerSimStudentSelect").value;
+    if (!sid || !currentCourseId) return;
+    const student = simRosterCache.find((i) => i.studentId === sid);
+    const name = student ? student.name || student.studentName || "" : "";
+    const q = new URLSearchParams({
+      course: String(currentCourseId),
+      simulateStudentId: sid,
+      simulateName: name,
+      simulateAction: "upload",
+    });
+    openFrontendPreview(`/?${q.toString()}`);
+  });
+}
+
+if ($("headerSimReviewBtn")) {
+  $("headerSimReviewBtn").addEventListener("click", () => {
+    const sid = $("headerSimStudentSelect").value;
+    if (!sid || !currentCourseId) return;
+    const student = simRosterCache.find((i) => i.studentId === sid);
+    const name = student ? student.name || student.studentName || "" : "";
+    const q = new URLSearchParams({
+      course: String(currentCourseId),
+      simulateStudentId: sid,
+      simulateName: name,
+    });
+    window.open(`/review.html?${q.toString()}`, "_blank", "noopener");
+  });
 }
 
 async function loadSimulateAssignments(studentId) {
@@ -1029,15 +1134,14 @@ $("simulateLoginBtn").addEventListener("click", async () => {
     alert("請先選擇一位學生");
     return;
   }
-  const student = lastStatsItems.find((i) => i.studentId === studentId);
-  $("simulateIdentityText").textContent = `目前模擬身份：${studentId} ${student ? student.studentName : ""}`;
-  $("simulatePanel").classList.remove("hidden");
-  $("simulateLoginBtn").disabled = true;
-  try {
-    await loadSimulateAssignments(studentId);
-  } finally {
-    $("simulateLoginBtn").disabled = false;
-  }
+  const student = simRosterCache.find((i) => i.studentId === studentId) || lastStatsItems.find((i) => i.studentId === studentId);
+  const name = student ? student.name || student.studentName || "" : "";
+  const q = new URLSearchParams({
+    course: String(currentCourseId || ""),
+    simulateStudentId: studentId,
+    simulateName: name,
+  });
+  window.open(`/review.html?${q.toString()}`, "_blank", "noopener");
 });
 
 function isSafeUrl(value) {
