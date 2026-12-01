@@ -1412,3 +1412,97 @@ table.stats-table th { color: var(--text-muted); font-weight: 600; }
     height: 360px;
   }
 }
+
+/* Expandable Large Student Simulation Panel in Admin */
+.student-sim-panel {
+  margin-bottom: 20px;
+  border: 2px solid var(--primary);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+
+.student-sim-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.student-sim-controls {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 14px;
+  align-items: end;
+}
+
+.student-sim-field input,
+.student-sim-field select {
+  width: 100%;
+  margin-bottom: 0;
+}
+
+.student-sim-identity-card {
+  margin-top: 16px;
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.sim-identity-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.sim-category-badge {
+  display: inline-block;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+
+.sim-category-badge.cat-leader {
+  background: #ecfdf5;
+  color: #047857;
+  border-color: #6ee7b7;
+}
+
+.sim-category-badge.cat-member {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #93c5fd;
+}
+
+.sim-category-badge.cat-invalid-group {
+  background: #fffbeb;
+  color: #b45309;
+  border-color: #fcd34d;
+}
+
+.sim-category-badge.cat-ungrouped {
+  background: #f5f3ff;
+  color: #6d28d9;
+  border-color: #c4b5fd;
+}
+
+.sim-identity-meta {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.sim-rights-text {
+  margin: 8px 0 0;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+@media (max-width: 720px) {
+  .student-sim-controls {
+    grid-template-columns: 1fr;
+  }
+}

@@ -262,7 +262,8 @@ async function showCourseSelector() {
   $("adminLoginCard").classList.add("hidden");
   $("courseSelectorCard").style.display = "block";
   $("previewFrontendBtn").classList.add("hidden");
-  $("headerSimBar").classList.add("hidden");
+  $("toggleStudentSimBtn").classList.add("hidden");
+  $("studentSimPanel").classList.add("hidden");
   $("systemSettingsBtn").classList.remove("hidden");
   $("logoutBtn").classList.remove("hidden");
   $("switchCourseBtn").classList.add("hidden");
@@ -369,12 +370,11 @@ async function enterDashboard() {
   $("mainWrap").classList.add("wide");
   $("dashboard").classList.remove("hidden");
   $("previewFrontendBtn").classList.remove("hidden");
-  $("headerSimBar").classList.remove("hidden");
+  $("toggleStudentSimBtn").classList.remove("hidden");
+  $("studentSimPanel").classList.add("hidden");
   $("systemSettingsBtn").classList.remove("hidden");
   $("switchCourseBtn").classList.remove("hidden");
   $("logoutBtn").classList.remove("hidden");
-  $("simulatePanel").classList.add("hidden");
-  $("simulateReviewList").innerHTML = "";
   await loadStats();
   await loadSettings();
 }
@@ -861,91 +861,153 @@ async function loadStats() {
 // the course roster and drives the same review UI on their behalf.
 let simRosterCache = [];
 
-function canSimulatedStudentUpload(student) {
-  if (!student) return false;
+function getSimulatedStudentRoleInfo(student) {
+  if (!student) return null;
   const grp = String(student.groupName || "").trim();
-  if (!grp) return true;
-  const groupHasLeader = simRosterCache.some(
+  if (!grp) {
+    return {
+      category: "未分組",
+      badgeClass: "cat-ungrouped",
+      hasEffectiveGroup: false,
+      canUpload: true,
+      detail: "此學生尚未加入任何分組。",
+      rights: "權利：自動視為個人一組，可自行上傳／修改／刪除個人作品；互評時僅排除自己。",
+    };
+  }
+  const leader = simRosterCache.find(
     (s) => String(s.groupName || "").trim() === grp && s.isLeader
   );
-  if (!groupHasLeader) return true;
-  return !!student.isLeader;
+  if (!leader) {
+    return {
+      category: "無效分組(無組長)",
+      badgeClass: "cat-invalid-group",
+      hasEffectiveGroup: false,
+      canUpload: true,
+      detail: `原組別「${grp}」目前未指定組長。`,
+      rights: "權利：自動視為個人一組，可自行上傳／修改／刪除個人作品；互評時僅排除自己。",
+    };
+  }
+  const leaderName = leader.name || leader.studentName || leader.studentId;
+  if (student.isLeader || student.isVice) {
+    const roleName = student.isLeader ? "組長 👑" : "副組長 ⭐";
+    return {
+      category: "有效分組(有組長)-組長或副組長",
+      badgeClass: "cat-leader",
+      hasEffectiveGroup: true,
+      canUpload: true,
+      detail: `組別：「${grp}」｜身份：${roleName}（組長：${leaderName}）`,
+      rights: "權利：可代表本組上傳／修改／刪除作品；互評時自動排除自己與同組。",
+    };
+  }
+  return {
+    category: "有效分組(有組長)-一般組員",
+    badgeClass: "cat-member",
+    hasEffectiveGroup: true,
+    canUpload: false,
+    detail: `組別：「${grp}」｜由組長「${leaderName}」負責上傳作品`,
+    rights: "權利：隱藏上傳表單，顯示本組作品唯讀預覽；可直接進行同儕互評（排除自己與同組）。",
+  };
 }
 
 function updateHeaderSimActions() {
   const sel = $("headerSimStudentSelect");
+  const card = $("headerSimIdentityCard");
+  const badge = $("headerSimCategoryBadge");
+  const detailEl = $("headerSimDetailText");
+  const rightsEl = $("headerSimRightsText");
   const uploadBtn = $("headerSimUploadBtn");
   const reviewBtn = $("headerSimReviewBtn");
-  const hint = $("headerSimRoleHint");
-  if (!sel || !uploadBtn || !reviewBtn || !hint) return;
+  if (!sel || !card || !uploadBtn || !reviewBtn) return;
 
   const sid = sel.value;
   if (!sid) {
+    card.classList.add("hidden");
     uploadBtn.classList.add("hidden");
     reviewBtn.classList.add("hidden");
-    hint.classList.add("hidden");
     return;
   }
 
   const student = simRosterCache.find((i) => i.studentId === sid);
-  const canUpload = canSimulatedStudentUpload(student);
+  const info = getSimulatedStudentRoleInfo(student);
+  if (!info) {
+    card.classList.add("hidden");
+    return;
+  }
 
-  uploadBtn.classList.toggle("hidden", !canUpload);
+  card.classList.remove("hidden");
+  badge.textContent = info.category;
+  badge.className = `sim-category-badge ${info.badgeClass}`;
+  detailEl.textContent = info.detail;
+  rightsEl.textContent = info.rights;
+
+  uploadBtn.classList.remove("hidden");
   reviewBtn.classList.remove("hidden");
 
-  if (!canUpload) {
-    hint.textContent = "組員（僅互評）";
-    hint.classList.remove("hidden");
-  } else if (student && student.isLeader) {
-    hint.textContent = "👑 組長";
-    hint.classList.remove("hidden");
+  if (info.canUpload) {
+    uploadBtn.textContent = info.hasEffectiveGroup ? "📤 上傳／管理本組作品" : "📤 上傳個人作品";
+    uploadBtn.classList.remove("secondary");
   } else {
-    hint.classList.add("hidden");
+    uploadBtn.textContent = "👁 查看本組作品（唯讀）";
+    uploadBtn.classList.add("secondary");
   }
+}
+
+function renderSimStudentOptions() {
+  const headerSel = $("headerSimStudentSelect");
+  if (!headerSel) return;
+  const searchVal = ($("headerSimSearchInput") ? $("headerSimSearchInput").value : "").trim().toLowerCase();
+  const prev = headerSel.value;
+
+  const filtered = simRosterCache.filter((item) => {
+    if (!searchVal) return true;
+    const hay = `${item.groupName || ""} ${item.studentId || ""} ${item.name || item.studentName || ""}`.toLowerCase();
+    return hay.includes(searchVal);
+  });
+
+  headerSel.innerHTML = `<option value="">— 請選擇模擬學生（共 ${filtered.length} 位）—</option>`;
+
+  filtered.forEach((item) => {
+    const displayName = item.name || item.studentName || "";
+    const grpPrefix = item.groupName ? `[${item.groupName}] ` : "[未分組] ";
+    const roleMark = item.isLeader ? " 👑組長" : item.isVice ? " ⭐副組長" : "";
+    const opt = document.createElement("option");
+    opt.value = item.studentId;
+    opt.textContent = `${grpPrefix}${item.studentId} ${displayName}${roleMark}`;
+    headerSel.appendChild(opt);
+  });
+
+  if (prev && filtered.some((i) => i.studentId === prev)) {
+    headerSel.value = prev;
+  }
+  updateHeaderSimActions();
 }
 
 function populateSimulateSelect(items) {
   simRosterCache = Array.isArray(items) ? items : [];
-  const sel = $("simulateStudentSelect");
-  const headerSel = $("headerSimStudentSelect");
-  const previous = sel.value;
-  const headerPrev = headerSel ? headerSel.value : "";
+  renderSimStudentOptions();
+}
 
-  sel.innerHTML = "";
-  if (headerSel) headerSel.innerHTML = '<option value="">— 選擇學生 —</option>';
-
-  if (!simRosterCache.length) {
-    sel.innerHTML = '<option value="">（尚無學生名單）</option>';
-    updateHeaderSimActions();
-    return;
-  }
-
-  simRosterCache.forEach((item) => {
-    const displayName = item.name || item.studentName || "";
-    const grpPrefix = item.groupName ? `[${item.groupName}] ` : "";
-    const leaderMark = item.isLeader ? " 👑" : "";
-    const label = `${grpPrefix}${item.studentId} ${displayName}${leaderMark}`;
-
-    const opt = document.createElement("option");
-    opt.value = item.studentId;
-    opt.textContent = label;
-    sel.appendChild(opt);
-
-    if (headerSel) {
-      const opt2 = document.createElement("option");
-      opt2.value = item.studentId;
-      opt2.textContent = label;
-      headerSel.appendChild(opt2);
+if ($("toggleStudentSimBtn")) {
+  $("toggleStudentSimBtn").addEventListener("click", () => {
+    const panel = $("studentSimPanel");
+    if (!panel) return;
+    const opening = panel.classList.contains("hidden");
+    panel.classList.toggle("hidden", !opening);
+    if (opening) {
+      renderSimStudentOptions();
+      panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
   });
+}
 
-  if (previous && simRosterCache.some((i) => i.studentId === previous)) {
-    sel.value = previous;
-  }
-  if (headerSel && headerPrev && simRosterCache.some((i) => i.studentId === headerPrev)) {
-    headerSel.value = headerPrev;
-  }
-  updateHeaderSimActions();
+if ($("closeStudentSimPanelBtn")) {
+  $("closeStudentSimPanelBtn").addEventListener("click", () => {
+    $("studentSimPanel").classList.add("hidden");
+  });
+}
+
+if ($("headerSimSearchInput")) {
+  $("headerSimSearchInput").addEventListener("input", renderSimStudentOptions);
 }
 
 if ($("headerSimStudentSelect")) {
@@ -982,167 +1044,6 @@ if ($("headerSimReviewBtn")) {
     window.open(`/review.html?${q.toString()}`, "_blank", "noopener");
   });
 }
-
-async function loadSimulateAssignments(studentId) {
-  const courseParam = currentCourseId ? `&courseId=${currentCourseId}` : "";
-  const res = await fetch(`${API}/assignments?studentId=${encodeURIComponent(studentId)}${courseParam}`);
-  const data = await res.json();
-
-  const items = data.generated ? data.items || [] : [];
-  $("simulateReviewNotReady").classList.toggle("hidden", items.length > 0);
-
-  const list = $("simulateReviewList");
-  list.innerHTML = "";
-
-  items.forEach((item) => {
-    const el = document.createElement("div");
-    el.className = "review-item" + (item.completed ? " completed" : "");
-
-    const badge = document.createElement("span");
-    badge.className = "badge";
-    badge.textContent = item.completed ? "已完成" : "待評分";
-    badge.style.background = item.completed ? "var(--accent)" : "var(--primary)";
-    el.appendChild(badge);
-
-    const previewDiv = document.createElement("div");
-    previewDiv.className = "submission-preview";
-    if (item.title) {
-      const h = document.createElement("h3");
-      h.textContent = item.title;
-      previewDiv.appendChild(h);
-    }
-    if (item.type === "text") {
-      const div = document.createElement("div");
-      div.className = "text-block";
-      div.textContent = item.content;
-      previewDiv.appendChild(div);
-    } else if (item.type === "url" && isSafeUrl(item.content)) {
-      const a = document.createElement("a");
-      a.href = item.content;
-      a.target = "_blank";
-      a.rel = "noopener";
-      a.className = "url-block";
-      a.textContent = item.content;
-      previewDiv.appendChild(a);
-    }
-    el.appendChild(previewDiv);
-
-    const starsLabel = document.createElement("label");
-    starsLabel.textContent = "評分";
-    el.appendChild(starsLabel);
-
-    const starsDiv = document.createElement("div");
-    starsDiv.className = "stars";
-    let rating = Number(item.stars) || 0;
-    for (let i = 1; i <= 5; i++) {
-      const s = document.createElement("span");
-      s.textContent = "★";
-      s.dataset.value = i;
-      s.className = "star" + (i <= rating ? " on" : "");
-      s.addEventListener("click", () => {
-        rating = i;
-        Array.from(starsDiv.children).forEach((c, idx) => {
-          c.classList.toggle("on", idx < rating);
-        });
-      });
-      starsDiv.appendChild(s);
-    }
-    el.appendChild(starsDiv);
-
-    const commentLabel = document.createElement("label");
-    commentLabel.textContent = "留言回饋（選填）";
-    el.appendChild(commentLabel);
-
-    const commentBox = document.createElement("textarea");
-    commentBox.value = item.comment || "";
-    el.appendChild(commentBox);
-
-    const btnRow = document.createElement("div");
-    btnRow.className = "btn-row";
-    const submitBtn = document.createElement("button");
-    submitBtn.className = "btn";
-    const doneCount = data.doneCount ?? items.filter((i) => i.completed).length;
-    const requiredReviews = data.requiredReviews ?? items.length;
-    const quotaReached = requiredReviews > 0 && doneCount >= requiredReviews;
-    if (!item.completed && quotaReached) {
-      submitBtn.textContent = `已達上限 (${requiredReviews} 份)`;
-      submitBtn.disabled = true;
-    } else {
-      submitBtn.textContent = item.completed ? "更新評分" : "送出評分";
-    }
-    submitBtn.addEventListener("click", async () => {
-      if (!rating) return;
-      submitBtn.disabled = true;
-      try {
-        const res2 = await fetch(`${API}/reviews`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            courseId: currentCourseId,
-            submissionId: item.submissionId,
-            studentId,
-            stars: rating,
-            comment: commentBox.value.trim(),
-          }),
-        });
-        const d = await res2.json();
-        if (d.ok) {
-          await loadSimulateAssignments(studentId);
-          await loadStats();
-        } else if (d.error) {
-          alert(`送出失敗：${d.error}`);
-        }
-      } finally {
-        if (item.completed || !quotaReached) submitBtn.disabled = false;
-      }
-    });
-    btnRow.appendChild(submitBtn);
-
-    if (item.completed) {
-      const cancelBtn = document.createElement("button");
-      cancelBtn.className = "btn danger";
-      cancelBtn.textContent = "取消此筆評分";
-      cancelBtn.addEventListener("click", async () => {
-        cancelBtn.disabled = true;
-        try {
-          const courseQuery = currentCourseId ? `&courseId=${encodeURIComponent(currentCourseId)}` : "";
-          const delRes = await fetch(
-            `${API}/reviews?studentId=${encodeURIComponent(studentId)}&submissionId=${encodeURIComponent(item.submissionId)}${courseQuery}`,
-            { method: "DELETE" }
-          );
-          const delData = await delRes.json().catch(() => ({}));
-          if (delData.ok) {
-            await loadSimulateAssignments(studentId);
-            await loadStats();
-          }
-        } finally {
-          cancelBtn.disabled = false;
-        }
-      });
-      btnRow.appendChild(cancelBtn);
-    }
-
-    el.appendChild(btnRow);
-
-    list.appendChild(el);
-  });
-}
-
-$("simulateLoginBtn").addEventListener("click", async () => {
-  const studentId = $("simulateStudentSelect").value;
-  if (!studentId) {
-    alert("請先選擇一位學生");
-    return;
-  }
-  const student = simRosterCache.find((i) => i.studentId === studentId) || lastStatsItems.find((i) => i.studentId === studentId);
-  const name = student ? student.name || student.studentName || "" : "";
-  const q = new URLSearchParams({
-    course: String(currentCourseId || ""),
-    simulateStudentId: studentId,
-    simulateName: name,
-  });
-  window.open(`/review.html?${q.toString()}`, "_blank", "noopener");
-});
 
 function isSafeUrl(value) {
   try {

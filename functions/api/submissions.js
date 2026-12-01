@@ -14,8 +14,8 @@ export async function onRequestGet({ request, env }) {
 
   let row = null;
   if (courseId) {
-    if (!role.canUpload && role.effectiveGroup) {
-      // Regular member of an effective group: show the group's submission (leader's or teammate's) read-only.
+    if (role.hasEffectiveGroup && role.effectiveGroup) {
+      // Effective group (leader, vice leader, or regular member): all see the single group submission.
       row = await env.DB.prepare(
         `SELECT s.* FROM submissions s
          JOIN students st ON st.course_id = s.course_id AND st.student_id = s.student_id
@@ -56,10 +56,18 @@ export async function onRequestPost({ request, env }) {
     return json({ ok: false, error: "missing_title" }, 400);
   }
 
+  let targetStudentId = studentId;
+  let targetName = name;
   if (courseId) {
     const role = await getStudentGroupRole(env.DB, courseId, studentId);
     if (!role.canUpload) {
       return json({ ok: false, error: "leader_only_upload", leaderName: role.leaderName }, 403);
+    }
+    // For an effective group, both leader and vice leader manage the group's single submission
+    // stored under the leader's student_id so there are never duplicate group submissions.
+    if (role.hasEffectiveGroup && role.leaderStudentId) {
+      targetStudentId = role.leaderStudentId;
+      targetName = role.leaderName || name;
     }
   }
 
@@ -73,7 +81,7 @@ export async function onRequestPost({ request, env }) {
          content = excluded.content,
          title = excluded.title`
     )
-      .bind(studentId, name, type, content.trim(), title.trim(), courseId)
+      .bind(targetStudentId, targetName, type, content.trim(), title.trim(), courseId)
       .run();
   } else {
     await env.DB.prepare(
@@ -98,13 +106,31 @@ export async function onRequestDelete({ request, env }) {
   const courseId = parseInt(url.searchParams.get("courseId"), 10);
   if (!studentId) return json({ ok: false, error: "missing_studentId" }, 400);
 
-  const submission = courseId
-    ? await env.DB.prepare("SELECT id FROM submissions WHERE student_id = ? AND course_id = ?")
-        .bind(studentId, courseId)
-        .first()
-    : await env.DB.prepare("SELECT id FROM submissions WHERE student_id = ?")
-        .bind(studentId)
+  let submission = null;
+  if (courseId) {
+    const role = await getStudentGroupRole(env.DB, courseId, studentId);
+    if (!role.canUpload) {
+      return json({ ok: false, error: "leader_only_upload", leaderName: role.leaderName }, 403);
+    }
+    if (role.hasEffectiveGroup && role.effectiveGroup) {
+      submission = await env.DB.prepare(
+        `SELECT s.id FROM submissions s
+         JOIN students st ON st.course_id = s.course_id AND st.student_id = s.student_id
+         WHERE s.course_id = ? AND st.group_name = ?
+         ORDER BY st.is_leader DESC, s.id ASC LIMIT 1`
+      )
+        .bind(courseId, role.effectiveGroup)
         .first();
+    } else {
+      submission = await env.DB.prepare("SELECT id FROM submissions WHERE student_id = ? AND course_id = ?")
+        .bind(studentId, courseId)
+        .first();
+    }
+  } else {
+    submission = await env.DB.prepare("SELECT id FROM submissions WHERE student_id = ?")
+      .bind(studentId)
+      .first();
+  }
   if (!submission) return json({ ok: false, error: "not_found" }, 404);
 
   await env.DB.batch([

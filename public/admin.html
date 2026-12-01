@@ -14,17 +14,11 @@
     <p id="courseSub"></p>
   </div>
   <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
-    <div class="admin-sim-bar hidden" id="headerSimBar">
-      <span class="admin-sim-label">學生模擬登入</span>
-      <select id="headerSimStudentSelect" class="admin-sim-select" aria-label="選擇模擬學生"></select>
-      <button type="button" class="admin-sim-action-btn upload hidden" id="headerSimUploadBtn">📤 上傳作品</button>
-      <button type="button" class="admin-sim-action-btn hidden" id="headerSimReviewBtn">⭐ 互評投票</button>
-      <span class="admin-sim-role-hint hidden" id="headerSimRoleHint"></span>
-    </div>
     <div class="lang-group">
       <button class="lang-tab" data-lang="zh">中文</button>
       <button class="lang-tab" data-lang="en">EN</button>
     </div>
+    <button class="lang-toggle hidden" id="toggleStudentSimBtn">🎭 學生模擬登入</button>
     <button class="lang-toggle hidden" id="previewFrontendBtn">👁 模擬前台</button>
     <button class="lang-toggle hidden" id="systemSettingsBtn">⚙️ 系統設定</button>
     <button class="lang-toggle hidden" id="switchCourseBtn">切換課程</button>
@@ -86,6 +80,40 @@
     </div>
   </div>
 
+  <!-- Expandable Student Simulation Panel (opened by top-bar 🎭 學生模擬登入 button) -->
+  <div class="card student-sim-panel hidden" id="studentSimPanel">
+    <div class="student-sim-panel-header">
+      <div>
+        <h2 style="margin:0;">🎭 學生模擬登入</h2>
+        <p class="subtitle" style="margin:4px 0 0;">選擇一位學生，即可依其分組與角色身份模擬上傳／檢視作品或進入全螢幕同儕互評。</p>
+      </div>
+      <button type="button" class="btn secondary" id="closeStudentSimPanelBtn">✕ 收合</button>
+    </div>
+
+    <div class="student-sim-controls">
+      <div class="student-sim-field">
+        <label for="headerSimSearchInput" style="margin-top:0;">快速搜尋學生</label>
+        <input type="text" id="headerSimSearchInput" placeholder="輸入學號、姓名或組別篩選…" autocomplete="off" />
+      </div>
+      <div class="student-sim-field student-sim-field-select">
+        <label for="headerSimStudentSelect" style="margin-top:0;">選擇模擬學生</label>
+        <select id="headerSimStudentSelect" aria-label="選擇模擬學生"></select>
+      </div>
+    </div>
+
+    <div class="student-sim-identity-card hidden" id="headerSimIdentityCard">
+      <div class="sim-identity-top">
+        <span class="sim-category-badge" id="headerSimCategoryBadge"></span>
+        <span class="sim-identity-meta" id="headerSimDetailText"></span>
+      </div>
+      <p class="sim-rights-text" id="headerSimRightsText"></p>
+      <div class="btn-row" style="margin-top:12px;">
+        <button type="button" class="btn hidden" id="headerSimUploadBtn">📤 上傳作品</button>
+        <button type="button" class="btn hidden" id="headerSimReviewBtn">⭐ 開啟全螢幕互評投票</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Dashboard -->
   <div class="dashboard hidden" id="dashboard">
 
@@ -141,23 +169,6 @@
           <label>互評完成進度</label>
           <div class="progress-bar"><div id="assignProgressFill" style="width:0%"></div></div>
           <p class="subtitle" id="assignProgressText"></p>
-        </div>
-      </div>
-
-      <!-- Simulate student login & voting (teacher testing tool) -->
-      <div class="card" id="simulateCard">
-        <h2>模擬學生登入與投票</h2>
-        <p class="subtitle">老師可挑選任一位已同步的學生，模擬其登入後的互評畫面（已自動排除本人與同組）並代為投票測試。</p>
-        <div style="display:flex; gap:8px;">
-          <select id="simulateStudentSelect" style="flex:1;"></select>
-          <button class="btn" id="simulateLoginBtn">模擬登入</button>
-        </div>
-        <div id="simulatePanel" class="hidden" style="margin-top:16px;">
-          <div class="session-id-banner">
-            <span id="simulateIdentityText"></span>
-          </div>
-          <div id="simulateReviewNotReady" class="notice info hidden">此學生尚未開放互評，或目前沒有分配到的任務。</div>
-          <div id="simulateReviewList"></div>
         </div>
       </div>
 

@@ -58,8 +58,8 @@ export function shuffle(arr) {
 // Resolves a student's effective group & upload permission:
 // - If the student has no group_name, OR their group has no leader in this course,
 //   they are treated as ungrouped (solo) and can upload their own work.
-// - If their group has a leader, only the leader can upload the group's work;
-//   regular members view the group submission and focus on peer review.
+// - If their group has a leader, only the leader or vice leader can upload/edit/delete
+//   the group's work; regular members view the group submission read-only and focus on peer review.
 export async function getStudentGroupRole(db, courseId, studentId) {
   if (!courseId || !studentId) {
     return {
@@ -112,6 +112,6 @@ export async function getStudentGroupRole(db, courseId, studentId) {
     isVice,
     leaderName: leader ? leader.name : "",
     leaderStudentId: leader ? leader.student_id : "",
-    canUpload: !hasEffectiveGroup || isLeader,
+    canUpload: !hasEffectiveGroup || isLeader || isVice,
   };
 }

@@ -466,13 +466,16 @@ async function loadMySubmission() {
     if (deleteRow) deleteRow.classList.remove("hidden");
     if (noticeEl) {
       if (role.hasEffectiveGroup && role.isLeader) {
-        noticeEl.textContent = `👑 你是「${role.groupName}」組長，可代表本組上傳或修改作品。`;
+        noticeEl.textContent = `👑 你是「${role.groupName}」組長，可代表本組上傳、修改或刪除作品。`;
+        noticeEl.classList.remove("hidden");
+      } else if (role.hasEffectiveGroup && role.isVice) {
+        noticeEl.textContent = `⭐ 你是「${role.groupName}」副組長，可代表本組上傳、修改或刪除作品。`;
         noticeEl.classList.remove("hidden");
       } else {
         noticeEl.classList.add("hidden");
       }
     }
-    if (headingEl) headingEl.textContent = role.hasEffectiveGroup && role.isLeader ? `${role.groupName} 目前的作品` : t("my_submission");
+    if (headingEl) headingEl.textContent = role.hasEffectiveGroup && (role.isLeader || role.isVice) ? `${role.groupName} 目前的作品` : t("my_submission");
   }
 
   if (data.ok && data.submission) {
