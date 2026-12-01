@@ -362,23 +362,6 @@ $("selectCourseBtn").addEventListener("click", async () => {
   enterDashboard();
 });
 
-function setGroupingToggle(value) {
-  document.querySelectorAll(".grouping-toggle-btn").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.value === value);
-  });
-}
-
-function getGroupingToggle() {
-  const active = document.querySelector(".grouping-toggle-btn.active");
-  return active ? active.dataset.value : "學號";
-}
-
-document.querySelectorAll(".grouping-toggle-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    setGroupingToggle(btn.dataset.value);
-  });
-});
-
 async function enterDashboard() {
   $("adminLoginCard").classList.add("hidden");
   $("courseSelectorCard").style.display = "none";
@@ -409,10 +392,8 @@ async function loadSettings() {
   $("setClassSize").value = s.class_size || "";
   $("setReviewsPerStudent").value = s.reviews_per_student || "";
   $("setReviewsPerStudent").placeholder = `留空 = 自動 (${Math.max(1, lastSubmissionCount - 1)})`;
-  const idLabel = s.id_label || "學號";
-  setGroupingToggle(idLabel);
-  $("statsIdHeader").textContent = idLabel;
-  $("statsNameHeader").textContent = idLabel === "組別" ? "組員" : "姓名";
+  $("statsIdHeader").textContent = "學號";
+  $("statsNameHeader").textContent = "姓名";
   $("setCourseGoal").value = s.course_goal || "";
   $("setAnnouncement").value = s.announcement || "";
 
@@ -500,7 +481,6 @@ $("saveSettingsBtn").addEventListener("click", async () => {
       course_name: $("setCourseName").value.trim(),
       class_size: $("setClassSize").value.trim(),
       reviews_per_student: $("setReviewsPerStudent").value.trim(),
-      id_label: getGroupingToggle(),
       course_goal: $("setCourseGoal").value.trim(),
       announcement: $("setAnnouncement").value.trim(),
     };
@@ -517,10 +497,8 @@ $("saveSettingsBtn").addEventListener("click", async () => {
       return;
     }
 
-    // Immediately sync header subtitle & table labels locally (0 extra API calls)
+    // Immediately sync header subtitle locally (0 extra API calls)
     updateCourseSub($("setSemester").value.trim(), body.course_name, currentCourseId);
-    $("statsIdHeader").textContent = body.id_label;
-    $("statsNameHeader").textContent = body.id_label === "組別" ? "組員" : "姓名";
 
     // Notify frontend to reload settings (for immediate grouping mode update)
     localStorage.setItem("settingsUpdated", Date.now().toString());
@@ -558,28 +536,88 @@ $("generateBtn").addEventListener("click", async () => {
 
 let lastRoster = [];
 let rosterFilter = "all";
+let rosterGroupFilter = "all";
 let rosterSearch = "";
+
+function parseGroupNum(name) {
+  const m = String(name || "").match(/\d+/);
+  return m ? parseInt(m[0], 10) : 9999;
+}
+
+function populateRosterGroupFilter(roster) {
+  const sel = $("rosterGroupFilter");
+  if (!sel) return;
+  const groupCounts = new Map();
+  let unassignedCount = 0;
+  for (const s of roster) {
+    if (s.groupName) {
+      groupCounts.set(s.groupName, (groupCounts.get(s.groupName) || 0) + 1);
+    } else {
+      unassignedCount += 1;
+    }
+  }
+  const names = [...groupCounts.keys()].sort((a, b) => {
+    const diff = parseGroupNum(a) - parseGroupNum(b);
+    return diff !== 0 ? diff : a.localeCompare(b, "zh-Hant");
+  });
+  const prev = rosterGroupFilter;
+  sel.innerHTML = `<option value="all">全部組別 (${names.length} 組)</option>`;
+  names.forEach((g) => {
+    const opt = document.createElement("option");
+    opt.value = g;
+    opt.textContent = `${g} (${groupCounts.get(g)}人)`;
+    sel.appendChild(opt);
+  });
+  if (unassignedCount > 0) {
+    const opt = document.createElement("option");
+    opt.value = "__unassigned__";
+    opt.textContent = `未分組 (${unassignedCount}人)`;
+    sel.appendChild(opt);
+  }
+  if ([...sel.options].some((o) => o.value === prev)) {
+    sel.value = prev;
+  } else {
+    rosterGroupFilter = "all";
+    sel.value = "all";
+  }
+}
 
 function renderRoster() {
   const tbody = $("rosterBody");
   if (!tbody) return;
   const q = rosterSearch.trim().toLowerCase();
-  const filtered = lastRoster.filter((s) => {
-    if (rosterFilter === "submitted" && !s.submitted) return false;
-    if (rosterFilter === "can_vote" && !(s.assignedTotal > 0)) return false;
-    if (rosterFilter === "done" && s.status !== "done") return false;
-    if (q) {
-      const idMatch = String(s.studentId || "").toLowerCase().includes(q);
-      const nameMatch = String(s.name || "").toLowerCase().includes(q);
-      if (!idMatch && !nameMatch) return false;
-    }
-    return true;
-  });
+  const filtered = lastRoster
+    .filter((s) => {
+      if (rosterFilter === "submitted" && !s.submitted) return false;
+      if (rosterFilter === "can_vote" && !(s.assignedTotal > 0)) return false;
+      if (rosterFilter === "done" && s.status !== "done") return false;
+      if (rosterGroupFilter === "__unassigned__" && s.groupName) return false;
+      if (rosterGroupFilter !== "all" && rosterGroupFilter !== "__unassigned__" && s.groupName !== rosterGroupFilter) {
+        return false;
+      }
+      if (q) {
+        const idMatch = String(s.studentId || "").toLowerCase().includes(q);
+        const nameMatch = String(s.name || "").toLowerCase().includes(q);
+        const grpMatch = String(s.groupName || "").toLowerCase().includes(q);
+        if (!idMatch && !nameMatch && !grpMatch) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      const ga = a.groupName ? parseGroupNum(a.groupName) : 99999;
+      const gb = b.groupName ? parseGroupNum(b.groupName) : 99999;
+      if (ga !== gb) return ga - gb;
+      if ((a.groupName || "") !== (b.groupName || "")) return (a.groupName || "").localeCompare(b.groupName || "", "zh-Hant");
+      const ra = a.isLeader ? 0 : a.isVice ? 1 : 2;
+      const rb = b.isLeader ? 0 : b.isVice ? 1 : 2;
+      if (ra !== rb) return ra - rb;
+      return String(a.studentId || "").localeCompare(String(b.studentId || ""));
+    });
 
   tbody.innerHTML = "";
   if (filtered.length === 0) {
     const tr = document.createElement("tr");
-    tr.innerHTML = `<td colspan="5" style="text-align:center;color:var(--muted);padding:18px;">目前無符合條件的學生資料</td>`;
+    tr.innerHTML = `<td colspan="6" style="text-align:center;color:var(--muted);padding:18px;">目前無符合條件的學生資料</td>`;
     tbody.appendChild(tr);
     return;
   }
@@ -594,9 +632,18 @@ function renderRoster() {
     } else if (s.status === "submitted") {
       voteBadge = `<span class="roster-badge submitted">📤 已繳交（待分配）</span>`;
     }
+    const groupCell = s.groupName
+      ? `<span class="roster-badge group">${escapeHtml(s.groupName)}</span>`
+      : `<span style="color:var(--muted);">未分組</span>`;
+    const roleTag = s.isLeader
+      ? `<span class="roster-badge leader">👑 組長</span>`
+      : s.isVice
+        ? `<span class="roster-badge vice">副組長</span>`
+        : "";
     tr.innerHTML = `
+      <td>${groupCell}</td>
       <td>${escapeHtml(s.studentId)}</td>
-      <td>${escapeHtml(s.name)}</td>
+      <td>${escapeHtml(s.name)}${roleTag}</td>
       <td><span class="roster-badge done">✅ 已同步</span></td>
       <td>${s.submitted ? "已繳交" : '<span style="color:var(--muted);">未繳交</span>'}</td>
       <td>${voteBadge}</td>
@@ -624,6 +671,11 @@ document.querySelectorAll(".roster-kpi").forEach((btn) => {
   });
 });
 
+$("rosterGroupFilter").addEventListener("change", (e) => {
+  rosterGroupFilter = e.target.value || "all";
+  renderRoster();
+});
+
 $("rosterSearchInput").addEventListener("input", (e) => {
   rosterSearch = e.target.value || "";
   renderRoster();
@@ -640,15 +692,16 @@ async function loadStats() {
   lastSubmissionCount = data.submissionCount || 0;
   lastStatsItems = data.items || [];
   lastRoster = data.roster || [];
-  const rs = data.rosterSummary || { total: lastRoster.length, submitted: 0, canVote: 0, done: 0, isLinked: false };
+  const rs = data.rosterSummary || { total: lastRoster.length, groupCount: 0, submitted: 0, canVote: 0, done: 0, isLinked: false };
   $("rosterTabCount").textContent = rs.total;
   $("kpiTotal").textContent = rs.total;
   $("kpiSubmitted").textContent = rs.submitted;
   $("kpiCanVote").textContent = rs.canVote;
   $("kpiDone").textContent = rs.done;
   $("rosterLinkHint").textContent = rs.isLinked
-    ? "已連結 groupstu，學生可直接以分組系統帳密登入"
+    ? `已連結 groupstu（${rs.groupCount || 0} 組），學生可直接以分組系統帳密登入`
     : "本機課程（未連結 groupstu）";
+  populateRosterGroupFilter(lastRoster);
   renderRoster();
   $("submissionCount").textContent = data.submissionCount;
   const pct = data.totalAssignments ? Math.round((data.completedAssignments / data.totalAssignments) * 100) : 0;
@@ -668,9 +721,12 @@ async function loadStats() {
       .map((r) => `<div>★${r.stars}${r.comment ? " - " + escapeHtml(r.comment) : ""}</div>`)
       .join("");
 
+    const groupBadge = item.groupName
+      ? ` <span class="roster-badge group">${escapeHtml(item.groupName)}</span>`
+      : "";
     tr.innerHTML = `
       <td>${escapeHtml(item.studentId)}</td>
-      <td>${escapeHtml(item.studentName)}</td>
+      <td>${escapeHtml(item.studentName)}${groupBadge}</td>
       <td>${typeLabel}</td>
       <td>${escapeHtml(item.title || "-")}</td>
       <td>${avg}</td>

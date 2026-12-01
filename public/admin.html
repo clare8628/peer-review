@@ -105,17 +105,12 @@
             <input type="text" id="setCourseName" />
             <label>班級人數</label>
             <input type="text" id="setClassSize" />
-            <label>分組模式</label>
-            <div class="grouping-toggle-wrap">
-              <button type="button" class="grouping-toggle-btn active" data-value="學號">不分組（學號）</button>
-              <button type="button" class="grouping-toggle-btn" data-value="組別">全班分組（組別）</button>
-            </div>
             <label>課程目標</label>
-            <textarea id="setCourseGoal" style="min-height:70px;"></textarea>
+            <textarea id="setCourseGoal" style="min-height:90px;"></textarea>
           </div>
           <div>
-            <label>每組需互評份數</label>
-            <input type="text" id="setReviewsPerStudent" placeholder="留空 = 目前作品數－1" />
+            <label>每人需互評份數</label>
+            <input type="text" id="setReviewsPerStudent" placeholder="留空 = 評所有其他作品" />
             <label>課程公告</label>
             <textarea id="setAnnouncement" style="min-height:110px;"></textarea>
           </div>
@@ -211,13 +206,19 @@
             </button>
           </div>
           <div class="roster-toolbar">
-            <input type="text" id="rosterSearchInput" placeholder="搜尋學號或姓名…" />
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <select id="rosterGroupFilter" style="width:auto; min-width:130px; margin:0;">
+                <option value="all">全部組別</option>
+              </select>
+              <input type="text" id="rosterSearchInput" placeholder="搜尋學號、姓名或組別…" />
+            </div>
             <span class="subtitle" id="rosterLinkHint" style="margin:0;"></span>
           </div>
           <div style="overflow-x:auto;">
             <table class="stats-table" id="rosterTable">
               <thead>
                 <tr>
+                  <th>組別</th>
                   <th>學號</th>
                   <th>姓名</th>
                   <th>同步／登入</th>

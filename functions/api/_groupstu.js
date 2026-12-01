@@ -261,10 +261,21 @@ export async function syncGroupstuStudents(db, env, { courseId = null } = {}) {
       .map((s) =>
         db
           .prepare(
-            `INSERT INTO students (student_id, name, course_id) VALUES (?, ?, ?)
-             ON CONFLICT(course_id, student_id) DO UPDATE SET name = excluded.name`
+            `INSERT INTO students (student_id, name, course_id, group_name, is_leader, is_vice) VALUES (?, ?, ?, ?, ?, ?)
+             ON CONFLICT(course_id, student_id) DO UPDATE SET
+               name = excluded.name,
+               group_name = excluded.group_name,
+               is_leader = excluded.is_leader,
+               is_vice = excluded.is_vice`
           )
-          .bind(String(s.id).trim(), String(s.name).trim(), local.id)
+          .bind(
+            String(s.id).trim(),
+            String(s.name).trim(),
+            local.id,
+            String(s.groupName || "").trim(),
+            s.isLeader ? 1 : 0,
+            s.isVice ? 1 : 0
+          )
       );
 
     // Batch in chunks of 50 to stay well within D1 batch limits.
