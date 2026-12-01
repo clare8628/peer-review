@@ -992,6 +992,31 @@ async function loadSimulateAssignments(studentId) {
       }
     });
     btnRow.appendChild(submitBtn);
+
+    if (item.completed) {
+      const cancelBtn = document.createElement("button");
+      cancelBtn.className = "btn danger";
+      cancelBtn.textContent = "取消此筆評分";
+      cancelBtn.addEventListener("click", async () => {
+        cancelBtn.disabled = true;
+        try {
+          const courseQuery = currentCourseId ? `&courseId=${encodeURIComponent(currentCourseId)}` : "";
+          const delRes = await fetch(
+            `${API}/reviews?studentId=${encodeURIComponent(studentId)}&submissionId=${encodeURIComponent(item.submissionId)}${courseQuery}`,
+            { method: "DELETE" }
+          );
+          const delData = await delRes.json().catch(() => ({}));
+          if (delData.ok) {
+            await loadSimulateAssignments(studentId);
+            await loadStats();
+          }
+        } finally {
+          cancelBtn.disabled = false;
+        }
+      });
+      btnRow.appendChild(cancelBtn);
+    }
+
     el.appendChild(btnRow);
 
     list.appendChild(el);

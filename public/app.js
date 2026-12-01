@@ -446,6 +446,35 @@ async function loadMySubmission() {
   const courseParam = courseId ? `&courseId=${courseId}` : "";
   const res = await fetch(`${API}/submissions?studentId=${encodeURIComponent(session.studentId)}${courseParam}`);
   const data = await res.json();
+  const role = data.role || { canUpload: true, hasEffectiveGroup: false, groupName: "", isLeader: false, leaderName: "" };
+
+  const uploadSec = $("uploadFormSection");
+  const noticeEl = $("memberUploadNotice");
+  const deleteRow = $("deleteSubmissionRow");
+  const headingEl = $("mySubmissionHeading");
+
+  if (!role.canUpload) {
+    if (uploadSec) uploadSec.classList.add("hidden");
+    if (deleteRow) deleteRow.classList.add("hidden");
+    if (noticeEl) {
+      noticeEl.textContent = `你所屬的「${role.groupName}」由組長「${role.leaderName}」負責上傳作品；你可直接往下進行同儕互評。`;
+      noticeEl.classList.remove("hidden");
+    }
+    if (headingEl) headingEl.textContent = `${role.groupName} 目前的作品`;
+  } else {
+    if (uploadSec) uploadSec.classList.remove("hidden");
+    if (deleteRow) deleteRow.classList.remove("hidden");
+    if (noticeEl) {
+      if (role.hasEffectiveGroup && role.isLeader) {
+        noticeEl.textContent = `👑 你是「${role.groupName}」組長，可代表本組上傳或修改作品。`;
+        noticeEl.classList.remove("hidden");
+      } else {
+        noticeEl.classList.add("hidden");
+      }
+    }
+    if (headingEl) headingEl.textContent = role.hasEffectiveGroup && role.isLeader ? `${role.groupName} 目前的作品` : t("my_submission");
+  }
+
   if (data.ok && data.submission) {
     $("mySubmissionBlock").classList.remove("hidden");
     $("submitWorkBtn").textContent = t("resubmit_btn");
@@ -590,6 +619,33 @@ async function loadAssignments() {
       }
     });
     btnRow.appendChild(submitBtn);
+
+    if (item.completed) {
+      const cancelBtn = document.createElement("button");
+      cancelBtn.className = "btn danger";
+      cancelBtn.textContent = "取消此筆評分";
+      cancelBtn.addEventListener("click", async () => {
+        if (!confirm("確定要取消這筆評分並釋出投票名額嗎？")) return;
+        cancelBtn.disabled = true;
+        try {
+          const courseQuery = courseId ? `&courseId=${encodeURIComponent(courseId)}` : "";
+          const delRes = await fetch(
+            `${API}/reviews?studentId=${encodeURIComponent(session.studentId)}&submissionId=${encodeURIComponent(item.submissionId)}${courseQuery}`,
+            { method: "DELETE" }
+          );
+          const delData = await delRes.json().catch(() => ({}));
+          if (delData.ok) {
+            await loadAssignments();
+          } else {
+            alert("取消失敗，請稍後再試");
+          }
+        } finally {
+          cancelBtn.disabled = false;
+        }
+      });
+      btnRow.appendChild(cancelBtn);
+    }
+
     el.appendChild(btnRow);
 
     list.appendChild(el);

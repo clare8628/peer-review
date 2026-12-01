@@ -1,4 +1,4 @@
-import { json, optionsResponse } from "./_utils.js";
+import { json, optionsResponse, getStudentGroupRole } from "./_utils.js";
 import { groupstuLogin } from "./_groupstu.js";
 
 export async function onRequestOptions() {
@@ -41,5 +41,12 @@ export async function onRequestPost({ request, env }) {
     .bind(result.studentId, result.name, courseId)
     .run();
 
-  return json({ ok: true, studentId: result.studentId, name: result.name });
+  const role = await getStudentGroupRole(env.DB, courseId, result.studentId);
+
+  return json({
+    ok: true,
+    studentId: result.studentId,
+    name: result.name,
+    role,
+  });
 }

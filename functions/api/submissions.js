@@ -1,4 +1,4 @@
-import { json, optionsResponse } from "./_utils.js";
+import { json, optionsResponse, getStudentGroupRole } from "./_utils.js";
 
 export async function onRequestOptions() {
   return optionsResponse();
@@ -10,15 +10,32 @@ export async function onRequestGet({ request, env }) {
   const courseId = parseInt(url.searchParams.get("courseId"), 10);
   if (!studentId) return json({ ok: false, error: "missing_studentId" }, 400);
 
-  const row = courseId
-    ? await env.DB.prepare("SELECT * FROM submissions WHERE student_id = ? AND course_id = ?")
-        .bind(studentId, courseId)
-        .first()
-    : await env.DB.prepare("SELECT * FROM submissions WHERE student_id = ?")
-        .bind(studentId)
-        .first();
+  const role = await getStudentGroupRole(env.DB, courseId, studentId);
 
-  return json({ ok: true, submission: row || null });
+  let row = null;
+  if (courseId) {
+    if (!role.canUpload && role.effectiveGroup) {
+      // Regular member of an effective group: show the group's submission (leader's or teammate's) read-only.
+      row = await env.DB.prepare(
+        `SELECT s.* FROM submissions s
+         JOIN students st ON st.course_id = s.course_id AND st.student_id = s.student_id
+         WHERE s.course_id = ? AND st.group_name = ?
+         ORDER BY st.is_leader DESC, s.id ASC LIMIT 1`
+      )
+        .bind(courseId, role.effectiveGroup)
+        .first();
+    } else {
+      row = await env.DB.prepare("SELECT * FROM submissions WHERE student_id = ? AND course_id = ?")
+        .bind(studentId, courseId)
+        .first();
+    }
+  } else {
+    row = await env.DB.prepare("SELECT * FROM submissions WHERE student_id = ?")
+      .bind(studentId)
+      .first();
+  }
+
+  return json({ ok: true, submission: row || null, role });
 }
 
 export async function onRequestPost({ request, env }) {
@@ -37,6 +54,13 @@ export async function onRequestPost({ request, env }) {
   }
   if (!title || !title.trim()) {
     return json({ ok: false, error: "missing_title" }, 400);
+  }
+
+  if (courseId) {
+    const role = await getStudentGroupRole(env.DB, courseId, studentId);
+    if (!role.canUpload) {
+      return json({ ok: false, error: "leader_only_upload", leaderName: role.leaderName }, 403);
+    }
   }
 
   if (courseId) {

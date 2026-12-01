@@ -54,3 +54,64 @@ export function shuffle(arr) {
   }
   return a;
 }
+
+// Resolves a student's effective group & upload permission:
+// - If the student has no group_name, OR their group has no leader in this course,
+//   they are treated as ungrouped (solo) and can upload their own work.
+// - If their group has a leader, only the leader can upload the group's work;
+//   regular members view the group submission and focus on peer review.
+export async function getStudentGroupRole(db, courseId, studentId) {
+  if (!courseId || !studentId) {
+    return {
+      groupName: "",
+      hasEffectiveGroup: false,
+      effectiveGroup: "",
+      isLeader: false,
+      isVice: false,
+      leaderName: "",
+      leaderStudentId: "",
+      canUpload: true,
+    };
+  }
+
+  const st = await db
+    .prepare("SELECT group_name, is_leader, is_vice FROM students WHERE course_id = ? AND student_id = ?")
+    .bind(courseId, studentId)
+    .first();
+
+  const groupName = String((st && st.group_name) || "").trim();
+  const isLeader = !!(st && st.is_leader);
+  const isVice = !!(st && st.is_vice);
+
+  if (!groupName) {
+    return {
+      groupName: "",
+      hasEffectiveGroup: false,
+      effectiveGroup: "",
+      isLeader: false,
+      isVice: false,
+      leaderName: "",
+      leaderStudentId: "",
+      canUpload: true,
+    };
+  }
+
+  const leader = await db
+    .prepare(
+      "SELECT student_id, name FROM students WHERE course_id = ? AND group_name = ? AND is_leader = 1 LIMIT 1"
+    )
+    .bind(courseId, groupName)
+    .first();
+
+  const hasEffectiveGroup = !!leader;
+  return {
+    groupName,
+    hasEffectiveGroup,
+    effectiveGroup: hasEffectiveGroup ? groupName : "",
+    isLeader,
+    isVice,
+    leaderName: leader ? leader.name : "",
+    leaderStudentId: leader ? leader.student_id : "",
+    canUpload: !hasEffectiveGroup || isLeader,
+  };
+}

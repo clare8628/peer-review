@@ -118,38 +118,42 @@
         <button class="link-btn" id="logoutBtn" data-i18n="logout">登出</button>
       </div>
 
-      <h2 data-i18n="step_submit">上傳我的作品</h2>
-      <div id="submitNotice" class="notice success hidden" data-i18n="submit_success"></div>
-      <div id="submitError" class="notice error hidden"></div>
+      <div id="memberUploadNotice" class="notice info hidden"></div>
 
-      <label data-i18n="student_name">姓名</label>
-      <input type="text" id="studentName" autocomplete="off" readonly />
+      <div id="uploadFormSection">
+        <h2 data-i18n="step_submit">上傳我的作品</h2>
+        <div id="submitNotice" class="notice success hidden" data-i18n="submit_success"></div>
+        <div id="submitError" class="notice error hidden"></div>
 
-      <div class="type-tabs">
-        <div class="type-tab" data-type="text" data-i18n="type_text">文字</div>
-        <div class="type-tab active" data-type="url" data-i18n="type_url">網址</div>
-      </div>
+        <label data-i18n="student_name">姓名</label>
+        <input type="text" id="studentName" autocomplete="off" readonly />
 
-      <label data-i18n="title_label">作品標題</label>
-      <input type="text" id="workTitle" required />
+        <div class="type-tabs">
+          <div class="type-tab" data-type="text" data-i18n="type_text">文字</div>
+          <div class="type-tab active" data-type="url" data-i18n="type_url">網址</div>
+        </div>
 
-      <div id="fieldText" class="hidden">
-        <label data-i18n="text_label">文字內容</label>
-        <textarea id="workText"></textarea>
-      </div>
-      <div id="fieldUrl">
-        <label data-i18n="url_label">作品網址</label>
-        <input type="url" id="workUrl" placeholder="https://" />
-      </div>
+        <label data-i18n="title_label">作品標題</label>
+        <input type="text" id="workTitle" required />
 
-      <div class="btn-row">
-        <button class="btn" id="submitWorkBtn" data-i18n="submit_btn">送出作業</button>
+        <div id="fieldText" class="hidden">
+          <label data-i18n="text_label">文字內容</label>
+          <textarea id="workText"></textarea>
+        </div>
+        <div id="fieldUrl">
+          <label data-i18n="url_label">作品網址</label>
+          <input type="url" id="workUrl" placeholder="https://" />
+        </div>
+
+        <div class="btn-row">
+          <button class="btn" id="submitWorkBtn" data-i18n="submit_btn">送出作業</button>
+        </div>
       </div>
 
       <div id="mySubmissionBlock" class="hidden" style="margin-top:20px;">
-        <h3 data-i18n="my_submission">我目前的作業</h3>
+        <h3 id="mySubmissionHeading" data-i18n="my_submission">我目前的作業</h3>
         <div class="submission-preview" id="mySubmissionPreview"></div>
-        <div class="btn-row">
+        <div class="btn-row" id="deleteSubmissionRow">
           <button class="btn danger" id="deleteSubmissionBtn" data-i18n="delete_submission_btn">刪除我的作業</button>
         </div>
       </div>

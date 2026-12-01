@@ -1,4 +1,4 @@
-import { json, optionsResponse, getSettings, getCourseSettings } from "./_utils.js";
+import { json, optionsResponse, getSettings, getCourseSettings, getStudentGroupRole } from "./_utils.js";
 
 export async function onRequestOptions() {
   return optionsResponse();
@@ -56,18 +56,20 @@ export async function onRequestPost({ request, env }) {
     return json({ ok: false, error: "cannot_review_self" }, 403);
   }
 
-  const [reviewerRes, existingRes] = await env.DB.batch([
-    env.DB.prepare("SELECT group_name FROM students WHERE course_id = ? AND student_id = ?").bind(courseId, studentId),
-    env.DB.prepare("SELECT submission_id FROM reviews WHERE course_id = ? AND reviewer_student_id = ?").bind(courseId, studentId),
-  ]);
-
-  const reviewerGroup = String((reviewerRes.results && reviewerRes.results[0] && reviewerRes.results[0].group_name) || "").trim();
+  const role = await getStudentGroupRole(env.DB, courseId, studentId);
+  const reviewerGroup = role.effectiveGroup;
   const authorGroup = String(submission.author_group || "").trim();
 
-  // Enforce same-group exclusion.
+  // Enforce same-group exclusion (only for effective groups that have a leader).
   if (reviewerGroup && authorGroup && reviewerGroup === authorGroup) {
     return json({ ok: false, error: "cannot_review_own_group" }, 403);
   }
+
+  const existingRes = await env.DB.prepare(
+    "SELECT submission_id FROM reviews WHERE course_id = ? AND reviewer_student_id = ?"
+  )
+    .bind(courseId, studentId)
+    .all();
 
   const reviewedIds = new Set((existingRes.results || []).map((r) => r.submission_id));
   const isUpdate = reviewedIds.has(submissionId);
@@ -85,6 +87,40 @@ export async function onRequestPost({ request, env }) {
   )
     .bind(submissionId, studentId, starsNum, comment, courseId)
     .run();
+
+  return json({ ok: true });
+}
+
+// Allows a student to withdraw one of their submitted reviews while review is open,
+// freeing up a quota slot so they can vote for a different submission.
+export async function onRequestDelete({ request, env }) {
+  const url = new URL(request.url);
+  const studentId = (url.searchParams.get("studentId") || "").trim();
+  const submissionId = parseInt(url.searchParams.get("submissionId"), 10);
+  const courseId = parseInt(url.searchParams.get("courseId"), 10);
+
+  if (!studentId || !submissionId) {
+    return json({ ok: false, error: "missing_fields" }, 400);
+  }
+
+  const settings = courseId ? await getCourseSettings(env.DB, courseId) : await getSettings(env.DB);
+  if (settings.assignment_generated !== "1" && Number(settings.assignment_generated) !== 1) {
+    return json({ ok: false, error: "review_closed" }, 403);
+  }
+
+  if (courseId) {
+    await env.DB.prepare(
+      "DELETE FROM reviews WHERE course_id = ? AND reviewer_student_id = ? AND submission_id = ?"
+    )
+      .bind(courseId, studentId, submissionId)
+      .run();
+  } else {
+    await env.DB.prepare(
+      "DELETE FROM reviews WHERE reviewer_student_id = ? AND submission_id = ?"
+    )
+      .bind(studentId, submissionId)
+      .run();
+  }
 
   return json({ ok: true });
 }

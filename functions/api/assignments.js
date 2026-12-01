@@ -1,4 +1,4 @@
-import { json, optionsResponse, getSettings, getCourseSettings, shuffle } from "./_utils.js";
+import { json, optionsResponse, getSettings, getCourseSettings, shuffle, getStudentGroupRole } from "./_utils.js";
 
 export async function onRequestOptions() {
   return optionsResponse();
@@ -19,9 +19,11 @@ export async function onRequestGet({ request, env }) {
     return json({ ok: true, generated: false, items: [] });
   }
 
+  const role = await getStudentGroupRole(env.DB, courseId, studentId);
+  const reviewerGroup = role.effectiveGroup;
+
   const queries = courseId
     ? [
-        env.DB.prepare("SELECT group_name FROM students WHERE course_id = ? AND student_id = ?").bind(courseId, studentId),
         env.DB.prepare(
           `SELECT s.id AS submission_id, s.student_id AS author_student_id, s.type, s.content, s.title,
                   COALESCE(st.group_name, '') AS author_group
@@ -34,7 +36,6 @@ export async function onRequestGet({ request, env }) {
         ).bind(courseId, studentId),
       ]
     : [
-        env.DB.prepare("SELECT group_name FROM students WHERE student_id = ? LIMIT 1").bind(studentId),
         env.DB.prepare(
           `SELECT s.id AS submission_id, s.student_id AS author_student_id, s.type, s.content, s.title,
                   COALESCE(st.group_name, '') AS author_group
@@ -46,8 +47,7 @@ export async function onRequestGet({ request, env }) {
         ).bind(studentId),
       ];
 
-  const [reviewerRes, subsRes, reviewsRes] = await env.DB.batch(queries);
-  const reviewerGroup = String((reviewerRes.results && reviewerRes.results[0] && reviewerRes.results[0].group_name) || "").trim();
+  const [subsRes, reviewsRes] = await env.DB.batch(queries);
   const submissions = subsRes.results || [];
   const existingReviews = new Map();
   for (const r of reviewsRes.results || []) {
