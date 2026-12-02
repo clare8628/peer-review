@@ -1,4 +1,4 @@
-import { json, optionsResponse, requireAdmin } from "../_utils.js";
+import { json, optionsResponse, requireAdmin, ensureReviewDeadlineColumn, getReviewStatus } from "../_utils.js";
 
 export async function onRequestOptions() {
   return optionsResponse();
@@ -10,6 +10,10 @@ export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const courseId = parseInt(url.searchParams.get("course_id"), 10);
 
+  if (courseId) {
+    await ensureReviewDeadlineColumn(env.DB);
+  }
+
   // Run all queries in a single D1 batch round-trip to minimize latency and free-tier overhead.
   const queries = courseId
     ? [
@@ -19,7 +23,7 @@ export async function onRequestGet({ request, env }) {
           "SELECT student_id, name, group_name, is_leader, is_vice, created_at FROM students WHERE course_id = ? ORDER BY student_id ASC"
         ).bind(courseId),
         env.DB.prepare(
-          "SELECT c.external_course_id, cs.assignment_generated, cs.reviews_per_student FROM courses c LEFT JOIN course_settings cs ON cs.course_id = c.id WHERE c.id = ?"
+          "SELECT c.external_course_id, cs.assignment_generated, cs.reviews_per_student, cs.review_deadline FROM courses c LEFT JOIN course_settings cs ON cs.course_id = c.id WHERE c.id = ?"
         ).bind(courseId),
       ]
     : [
@@ -36,7 +40,8 @@ export async function onRequestGet({ request, env }) {
   const studentRows = batchResults[2].results || [];
   const courseRow = courseId ? (batchResults[3].results || [])[0] : null;
 
-  const reviewOpen = !!(courseRow && (courseRow.assignment_generated === "1" || Number(courseRow.assignment_generated) === 1));
+  const reviewStatus = getReviewStatus(courseRow || {});
+  const reviewOpen = reviewStatus.isOpen;
   const configuredN = Number(courseRow && courseRow.reviews_per_student);
 
   const submittedIds = new Set(submissions.map((s) => s.student_id));
@@ -148,6 +153,9 @@ export async function onRequestGet({ request, env }) {
     ok: true,
     items,
     reviewOpen,
+    reviewManualOpen: reviewStatus.manualOpen,
+    reviewExpired: reviewStatus.expired,
+    reviewDeadline: reviewStatus.deadline,
     totalAssignments: totalTargetReviews,
     completedAssignments: completedReviews,
     submissionCount: submissions.length,

@@ -511,6 +511,14 @@ $("deleteSubmissionBtn").addEventListener("click", async () => {
   }
 });
 
+function formatReviewDeadline(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 // ---------- Peer review ----------
 async function loadAssignments() {
   const courseId = getCourseId();
@@ -519,7 +527,12 @@ async function loadAssignments() {
   const data = await res.json();
 
   if (!data.generated) {
-    $("reviewNotReady").classList.remove("hidden");
+    const notice = $("reviewNotReady");
+    const dl = formatReviewDeadline(data.reviewDeadline);
+    notice.textContent = data.expired
+      ? (dl ? `${t("review_expired")}（截止時間：${dl}）` : t("review_expired"))
+      : t("review_not_ready");
+    notice.classList.remove("hidden");
     $("reviewProgressBlock").classList.add("hidden");
     $("reviewList").innerHTML = "";
     return;
@@ -534,7 +547,10 @@ async function loadAssignments() {
   $("reviewProgressBlock").classList.remove("hidden");
   const pct = requiredReviews ? Math.min(100, Math.round((doneCount / requiredReviews) * 100)) : 0;
   $("progressFill").style.width = pct + "%";
-  $("progressText").textContent = `已評 ${doneCount} 份 ／ 還剩 ${remaining} 份未評（規定 ${requiredReviews} 份）`;
+  const deadlineText = formatReviewDeadline(data.reviewDeadline);
+  $("progressText").textContent =
+    `已評 ${doneCount} 份 ／ 還剩 ${remaining} 份未評（規定 ${requiredReviews} 份）` +
+    (deadlineText ? `｜截止：${deadlineText}` : "");
 
   const openBtn = $("openReviewWorkspaceBtn");
   if (openBtn) {
@@ -628,6 +644,12 @@ async function loadAssignments() {
           alert("不可評分自己或同組組員的作品");
         } else if (d.error === "review_quota_reached") {
           alert(`已完成規定的 ${requiredReviews} 份互評`);
+          await loadAssignments();
+        } else if (d.error === "review_expired") {
+          alert(t("review_expired"));
+          await loadAssignments();
+        } else if (d.error === "review_closed") {
+          alert(t("review_not_ready"));
           await loadAssignments();
         }
       } finally {

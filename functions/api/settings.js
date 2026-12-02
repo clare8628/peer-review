@@ -1,4 +1,4 @@
-import { json, optionsResponse, getSettings, getCourseSettings } from "./_utils.js";
+import { json, optionsResponse, getSettings, getCourseSettings, getReviewStatus } from "./_utils.js";
 
 export async function onRequestOptions() {
   return optionsResponse();
@@ -47,6 +47,8 @@ export async function onRequestGet({ request, env }) {
      ORDER BY s.created_at DESC, c.created_at DESC`
   ).all();
 
+  const reviewStatus = getReviewStatus(settings);
+
   return json({
     semester: semester || settings.semester,
     course_name: courseTitle || settings.course_name || "",
@@ -55,6 +57,8 @@ export async function onRequestGet({ request, env }) {
     id_label: settings.id_label,
     course_goal: settings.course_goal,
     announcement: settings.announcement,
+    review_open: reviewStatus.isOpen,
+    review_deadline: reviewStatus.deadline,
     submission_count: countRow?.count || 0,
     platform_total_count: viewsRow?.count || 0,
     courses: courses || [],

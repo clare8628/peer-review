@@ -347,7 +347,16 @@ async function loadAssignments(keepSelection = true) {
   const data = await res.json();
 
   if (!data.ok || !data.generated) {
-    showStateMessage("互評尚未開放", "老師尚未開放本課程的同儕互評，請稍後再回來查看。");
+    if (data.expired) {
+      const d = data.reviewDeadline ? new Date(data.reviewDeadline) : null;
+      const pad = (n) => String(n).padStart(2, "0");
+      const dl = d && !Number.isNaN(d.getTime())
+        ? `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+        : "";
+      showStateMessage("互評已截止", dl ? `本課程同儕互評已於 ${dl} 截止，無法再進行評分。` : "本課程同儕互評已截止，無法再進行評分。");
+    } else {
+      showStateMessage("互評尚未開放", "老師尚未開放本課程的同儕互評，請稍後再回來查看。");
+    }
     return;
   }
 
@@ -454,6 +463,12 @@ $("detailSubmitBtn").addEventListener("click", async () => {
       showDetailMsg(item.completed ? "✅ 已更新星數與留言！" : "✅ 評分已送出！", "success");
     } else if (d.error === "review_quota_reached") {
       showDetailMsg(`已完成規定的 ${requiredReviews} 份互評`, "error");
+      await loadAssignments(true);
+    } else if (d.error === "review_expired") {
+      showDetailMsg("互評已截止，無法再送出評分", "error");
+      await loadAssignments(true);
+    } else if (d.error === "review_closed") {
+      showDetailMsg("互評已關閉", "error");
       await loadAssignments(true);
     } else {
       showDetailMsg(`送出失敗：${d.error || "請稍後再試"}`, "error");

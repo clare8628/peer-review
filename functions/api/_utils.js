@@ -26,6 +26,35 @@ export async function getCourseSettings(db, courseId) {
   return results[0] || {};
 }
 
+let reviewDeadlineColumnEnsured = false;
+
+// Best-effort guard so production never breaks if 0009_review_deadline.sql
+// hasn't been manually executed on remote D1 yet. Runs at most once per isolate.
+export async function ensureReviewDeadlineColumn(db) {
+  if (reviewDeadlineColumnEnsured) return;
+  try {
+    await db.prepare("ALTER TABLE course_settings ADD COLUMN review_deadline TEXT").run();
+  } catch (e) {
+    // Column already exists (duplicate column name) — ignore.
+  }
+  reviewDeadlineColumnEnsured = true;
+}
+
+// Resolves effective peer-review open/expired status from course/global settings.
+export function getReviewStatus(settings) {
+  const manualOpen = settings?.assignment_generated === "1" || Number(settings?.assignment_generated) === 1;
+  const raw = String(settings?.review_deadline || "").trim();
+  const ms = raw ? Date.parse(raw) : NaN;
+  const hasDeadline = Number.isFinite(ms);
+  const expired = hasDeadline && Date.now() > ms;
+  return {
+    isOpen: manualOpen && !expired,
+    manualOpen,
+    expired,
+    deadline: hasDeadline ? new Date(ms).toISOString() : "",
+  };
+}
+
 export async function getCurrentCourse(db) {
   // Get the most recently created course (default current course)
   const { results } = await db.prepare(

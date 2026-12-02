@@ -1,4 +1,4 @@
-import { json, optionsResponse, requireAdmin, getCourseSettings } from "../_utils.js";
+import { json, optionsResponse, requireAdmin, getCourseSettings, ensureReviewDeadlineColumn } from "../_utils.js";
 
 export async function onRequestOptions() {
   return optionsResponse();
@@ -36,9 +36,10 @@ const ALLOWED_KEYS = [
   "course_goal",
   "announcement",
   "assignment_generated",
+  "review_deadline",
 ];
 
-const CLEARABLE_KEYS = new Set(["course_goal", "announcement", "reviews_per_student"]);
+const CLEARABLE_KEYS = new Set(["course_goal", "announcement", "reviews_per_student", "review_deadline"]);
 
 export async function onRequestPost({ request, env }) {
   if (!(await requireAdmin(request, env.DB))) return json({ ok: false }, 401);
@@ -48,6 +49,10 @@ export async function onRequestPost({ request, env }) {
 
   if (!courseId) {
     return json({ ok: false, error: "course_id_required" }, 400);
+  }
+
+  if (body.review_deadline !== undefined) {
+    await ensureReviewDeadlineColumn(env.DB);
   }
 
   const statements = [];

@@ -212,6 +212,7 @@ header.top .title-block p {
   margin: 0;
   font-size: 14px;
   line-height: 1.5;
+  white-space: pre-line;
 }
 
 /* ---------- Layer 3: motivational quote ---------- */

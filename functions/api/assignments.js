@@ -1,4 +1,4 @@
-import { json, optionsResponse, getSettings, getCourseSettings, shuffle, getStudentGroupRole } from "./_utils.js";
+import { json, optionsResponse, getSettings, getCourseSettings, shuffle, getStudentGroupRole, getReviewStatus } from "./_utils.js";
 
 export async function onRequestOptions() {
   return optionsResponse();
@@ -15,8 +15,15 @@ export async function onRequestGet({ request, env }) {
   if (!studentId) return json({ ok: false, error: "missing_studentId" }, 400);
 
   const settings = courseId ? await getCourseSettings(env.DB, courseId) : await getSettings(env.DB);
-  if (settings.assignment_generated !== "1" && Number(settings.assignment_generated) !== 1) {
-    return json({ ok: true, generated: false, items: [] });
+  const reviewStatus = getReviewStatus(settings);
+  if (!reviewStatus.isOpen) {
+    return json({
+      ok: true,
+      generated: false,
+      expired: reviewStatus.manualOpen && reviewStatus.expired,
+      reviewDeadline: reviewStatus.deadline,
+      items: [],
+    });
   }
 
   const role = await getStudentGroupRole(env.DB, courseId, studentId);
@@ -89,6 +96,8 @@ export async function onRequestGet({ request, env }) {
   return json({
     ok: true,
     generated: true,
+    expired: false,
+    reviewDeadline: reviewStatus.deadline,
     items,
     doneCount,
     requiredReviews,

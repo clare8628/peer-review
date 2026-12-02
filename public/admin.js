@@ -398,6 +398,11 @@ async function loadSettings() {
   $("statsNameHeader").textContent = "姓名";
   $("setCourseGoal").value = s.course_goal || "";
   $("setAnnouncement").value = s.announcement || "";
+  currentReviewDeadline = s.review_deadline || "";
+  if ($("reviewDeadlineInput")) {
+    $("reviewDeadlineInput").value = isoToDatetimeLocalValue(currentReviewDeadline);
+  }
+  renderReviewToggleState();
 
   updateCourseSub(data.semester || "", s.course_name || "", currentCourseId);
 
@@ -513,46 +518,176 @@ $("saveSettingsBtn").addEventListener("click", async () => {
 });
 
 let currentReviewOpen = false;
+let currentReviewManualOpen = false;
+let currentReviewExpired = false;
+let currentReviewDeadline = "";
+
+function isoToDatetimeLocalValue(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function formatDeadlineDisplay(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+const DEADLINE_ANNOUNCEMENT_RE = /^開放同儕互評，截止時間：.*$/gm;
+
+function syncDeadlineToAnnouncement(existingAnnouncement, formattedDeadline) {
+  const cleaned = String(existingAnnouncement || "")
+    .replace(DEADLINE_ANNOUNCEMENT_RE, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  if (!formattedDeadline) return cleaned;
+  const line = `開放同儕互評，截止時間：${formattedDeadline}`;
+  return cleaned ? `${line}\n${cleaned}` : line;
+}
 
 function renderReviewToggleState() {
-  const btn = $("toggleReviewBtn");
+  const openBtn = $("openReviewBtn");
+  const closeBtn = $("closeReviewBtn");
   const txt = $("reviewStatusText");
-  if (btn) {
-    btn.textContent = currentReviewOpen ? "⏸ 關閉互評" : "▶️ 開放互評";
+  const deadlineLabel = formatDeadlineDisplay(currentReviewDeadline);
+
+  if (openBtn) {
+    if (currentReviewOpen) {
+      openBtn.textContent = "💾 更新截止時間";
+    } else if (currentReviewManualOpen && currentReviewExpired) {
+      openBtn.textContent = "▶️ 重新開放互評";
+    } else {
+      openBtn.textContent = "▶️ 開放互評";
+    }
+  }
+  if (closeBtn) {
+    closeBtn.classList.toggle("hidden", !currentReviewManualOpen);
   }
   if (txt) {
-    txt.textContent = currentReviewOpen
-      ? "目前狀態：🟢 已開放互評（學生可自由選評其他組作品）"
-      : "目前狀態：🔴 尚未開放互評";
+    if (currentReviewOpen) {
+      txt.textContent = deadlineLabel
+        ? `目前狀態：🟢 已開放互評（截止時間：${deadlineLabel}）`
+        : "目前狀態：🟢 已開放互評（無截止時間限制）";
+    } else if (currentReviewManualOpen && currentReviewExpired) {
+      txt.textContent = `目前狀態：🟠 互評已截止（截止時間：${deadlineLabel}）`;
+    } else {
+      txt.textContent = "目前狀態：🔴 尚未開放互評";
+    }
   }
 }
 
-$("toggleReviewBtn").addEventListener("click", async () => {
+function showAssignNotice(success, message) {
+  const el = $("assignNotice");
+  if (!el) return;
+  el.textContent = message;
+  el.classList.remove("hidden", "success", "error");
+  el.classList.add(success ? "success" : "error");
+}
+
+$("clearDeadlineBtn").addEventListener("click", () => {
+  if ($("reviewDeadlineInput")) {
+    $("reviewDeadlineInput").value = "";
+  }
+});
+
+$("openReviewBtn").addEventListener("click", async () => {
   if (!currentCourseId) return;
-  $("toggleReviewBtn").disabled = true;
+  const rawLocal = ($("reviewDeadlineInput")?.value || "").trim();
+  let deadlineIso = "";
+  if (rawLocal) {
+    const parsed = new Date(rawLocal);
+    if (Number.isNaN(parsed.getTime())) {
+      showAssignNotice(false, "請輸入有效的截止日期時間");
+      return;
+    }
+    if (parsed.getTime() <= Date.now()) {
+      showAssignNotice(false, "截止日期時間必須晚於現在時間");
+      return;
+    }
+    deadlineIso = parsed.toISOString();
+  }
+
+  const formattedDeadline = formatDeadlineDisplay(deadlineIso);
+  const updatedAnnouncement = syncDeadlineToAnnouncement($("setAnnouncement").value, formattedDeadline);
+
+  $("openReviewBtn").disabled = true;
+  if ($("closeReviewBtn")) $("closeReviewBtn").disabled = true;
   try {
-    const nextOpen = !currentReviewOpen;
     const res = await fetch(`${API}/admin/course-settings`, {
       method: "POST",
       headers: authHeaders(),
       body: JSON.stringify({
         course_id: currentCourseId,
-        assignment_generated: nextOpen ? "1" : "0",
+        assignment_generated: "1",
+        review_deadline: deadlineIso,
+        announcement: updatedAnnouncement,
       }),
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok && data.ok) {
-      currentReviewOpen = nextOpen;
+      currentReviewManualOpen = true;
+      currentReviewExpired = false;
+      currentReviewOpen = true;
+      currentReviewDeadline = deadlineIso;
+      $("setAnnouncement").value = updatedAnnouncement;
       renderReviewToggleState();
-      $("assignNotice").textContent = nextOpen ? "已開放自由選評互評！" : "已關閉互評";
-      $("assignNotice").classList.remove("hidden");
+      localStorage.setItem("settingsUpdated", Date.now().toString());
+      showAssignNotice(
+        true,
+        formattedDeadline
+          ? `已開放互評（截止：${formattedDeadline}），並自動更新課程公告！`
+          : "已開放自由選評互評！"
+      );
       await loadStats();
     } else {
-      $("assignNotice").textContent = "切換失敗，請再試一次";
-      $("assignNotice").classList.remove("hidden");
+      showAssignNotice(false, "設定失敗，請再試一次");
     }
   } finally {
-    $("toggleReviewBtn").disabled = false;
+    $("openReviewBtn").disabled = false;
+    if ($("closeReviewBtn")) $("closeReviewBtn").disabled = false;
+  }
+});
+
+$("closeReviewBtn").addEventListener("click", async () => {
+  if (!currentCourseId) return;
+  const updatedAnnouncement = syncDeadlineToAnnouncement($("setAnnouncement").value, "");
+
+  $("openReviewBtn").disabled = true;
+  $("closeReviewBtn").disabled = true;
+  try {
+    const res = await fetch(`${API}/admin/course-settings`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({
+        course_id: currentCourseId,
+        assignment_generated: "0",
+        review_deadline: "",
+        announcement: updatedAnnouncement,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.ok) {
+      currentReviewManualOpen = false;
+      currentReviewExpired = false;
+      currentReviewOpen = false;
+      currentReviewDeadline = "";
+      if ($("reviewDeadlineInput")) $("reviewDeadlineInput").value = "";
+      $("setAnnouncement").value = updatedAnnouncement;
+      renderReviewToggleState();
+      localStorage.setItem("settingsUpdated", Date.now().toString());
+      showAssignNotice(true, "已關閉互評並移除公告中的截止時間");
+      await loadStats();
+    } else {
+      showAssignNotice(false, "關閉失敗，請再試一次");
+    }
+  } finally {
+    $("openReviewBtn").disabled = false;
+    $("closeReviewBtn").disabled = false;
   }
 });
 
@@ -717,6 +852,14 @@ async function loadStats() {
   lastStatsItems = data.items || [];
   lastRoster = data.roster || [];
   currentReviewOpen = !!data.reviewOpen;
+  currentReviewManualOpen = data.reviewManualOpen !== undefined ? !!data.reviewManualOpen : currentReviewOpen;
+  currentReviewExpired = !!data.reviewExpired;
+  if (data.reviewDeadline !== undefined) {
+    currentReviewDeadline = data.reviewDeadline || "";
+    if ($("reviewDeadlineInput") && document.activeElement !== $("reviewDeadlineInput")) {
+      $("reviewDeadlineInput").value = isoToDatetimeLocalValue(currentReviewDeadline);
+    }
+  }
   renderReviewToggleState();
   const rs = data.rosterSummary || { total: lastRoster.length, groupCount: 0, submitted: 0, canVote: 0, done: 0, isLinked: false };
   $("rosterTabCount").textContent = rs.total;

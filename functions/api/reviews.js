@@ -1,4 +1,4 @@
-import { json, optionsResponse, getSettings, getCourseSettings, getStudentGroupRole } from "./_utils.js";
+import { json, optionsResponse, getSettings, getCourseSettings, getStudentGroupRole, getReviewStatus } from "./_utils.js";
 
 export async function onRequestOptions() {
   return optionsResponse();
@@ -47,8 +47,9 @@ export async function onRequestPost({ request, env }) {
 
   const courseId = submission.course_id;
   const settings = courseId ? await getCourseSettings(env.DB, courseId) : await getSettings(env.DB);
-  if (settings.assignment_generated !== "1" && Number(settings.assignment_generated) !== 1) {
-    return json({ ok: false, error: "review_closed" }, 403);
+  const reviewStatus = getReviewStatus(settings);
+  if (!reviewStatus.isOpen) {
+    return json({ ok: false, error: reviewStatus.expired ? "review_expired" : "review_closed" }, 403);
   }
 
   // Enforce self-exclusion.
@@ -104,8 +105,9 @@ export async function onRequestDelete({ request, env }) {
   }
 
   const settings = courseId ? await getCourseSettings(env.DB, courseId) : await getSettings(env.DB);
-  if (settings.assignment_generated !== "1" && Number(settings.assignment_generated) !== 1) {
-    return json({ ok: false, error: "review_closed" }, 403);
+  const reviewStatus = getReviewStatus(settings);
+  if (!reviewStatus.isOpen) {
+    return json({ ok: false, error: reviewStatus.expired ? "review_expired" : "review_closed" }, 403);
   }
 
   if (courseId) {

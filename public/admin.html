@@ -161,9 +161,17 @@
         <h2>互評開放控制</h2>
         <p class="subtitle">目前已有 <span id="submissionCount">0</span> 份作業。開放後採<strong>自由選評（隨機排列）</strong>，自動排除評分自己與同組組員，每人評滿設定份數即完成。</p>
         <p class="subtitle" id="reviewStatusText" style="font-weight:600;"></p>
+        <div style="margin:12px 0;">
+          <label for="reviewDeadlineInput" style="margin-top:0;">互評截止日期時間（選填，設定後將自動帶入課程公告）</label>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <input type="datetime-local" id="reviewDeadlineInput" style="flex:1; min-width:210px; margin:0;" />
+            <button type="button" class="btn secondary" id="clearDeadlineBtn">清除時間</button>
+          </div>
+        </div>
         <div id="assignNotice" class="notice success hidden"></div>
         <div class="btn-row">
-          <button class="btn" id="toggleReviewBtn">開放互評</button>
+          <button class="btn" id="openReviewBtn">▶️ 開放互評</button>
+          <button class="btn secondary hidden" id="closeReviewBtn">⏸ 關閉互評</button>
         </div>
         <div style="margin-top:16px;">
           <label>互評完成進度</label>
