@@ -144,8 +144,12 @@
             <textarea id="setCourseGoal" style="min-height:90px;"></textarea>
           </div>
           <div>
-            <label>每人需互評份數</label>
-            <input type="text" id="setReviewsPerStudent" placeholder="預設 3 份（留空 = 評所有其他作品）" />
+            <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; flex-wrap:wrap; margin-top:12px;">
+              <label for="setReviewsPerStudent" style="margin:0;">每單位(組/個人)需互評份數</label>
+              <span id="unitCountBadge" class="subtitle" style="margin:0; font-size:12px; color:var(--primary); font-weight:600;"></span>
+            </div>
+            <input type="text" id="setReviewsPerStudent" placeholder="留空 = 依單位數自動套用高覆蓋建議值" style="margin-top:6px;" />
+            <p id="unitCountDetail" class="subtitle" style="margin:4px 0 8px; font-size:12px;"></p>
             <label>課程公告</label>
             <textarea id="setAnnouncement" style="min-height:110px;"></textarea>
           </div>

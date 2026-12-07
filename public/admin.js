@@ -379,6 +379,34 @@ async function enterDashboard() {
   await loadSettings();
 }
 
+let lastUnitStats = null;
+
+function renderUnitStats() {
+  const badge = $("unitCountBadge");
+  const detail = $("unitCountDetail");
+  const input = $("setReviewsPerStudent");
+  if (!lastUnitStats) {
+    if (badge) badge.textContent = "";
+    if (detail) detail.textContent = "";
+    return;
+  }
+  const u = lastUnitStats;
+  if (badge) {
+    badge.textContent = `目前共 ${u.totalUnits} 單位（${u.groupUnits} 組＋${u.soloUnits} 個人）`;
+  }
+  if (detail) {
+    const submittedText =
+      u.submittedUnits > 0
+        ? `已繳交 ${u.submittedUnits} 單位（${u.submittedGroupUnits} 組＋${u.submittedSoloUnits} 個人）`
+        : "已繳交 0 單位";
+    const basisLabel = u.basisType === "submitted" ? "已繳交單位數" : "總單位數";
+    detail.textContent = `${submittedText}｜依${basisLabel}自動建議：${u.recommendedReviews} 份（高覆蓋觀摩型）`;
+  }
+  if (input) {
+    input.placeholder = `建議 ${u.recommendedReviews} 份（留空 = 自動套用建議值）`;
+  }
+}
+
 async function loadSettings() {
   if (!currentCourseId) return;
 
@@ -392,8 +420,12 @@ async function loadSettings() {
   $("setSemester").value = data.semester || "";
   $("setCourseName").value = s.course_name || "";
   $("setClassSize").value = s.class_size || "";
-  $("setReviewsPerStudent").value = s.reviews_per_student ?? "3";
-  $("setReviewsPerStudent").placeholder = `預設 3 份（留空 = 自動 ${Math.max(1, lastSubmissionCount - 1)} 份）`;
+  const fallbackRec = lastUnitStats ? String(lastUnitStats.recommendedReviews) : "3";
+  $("setReviewsPerStudent").value =
+    s.reviews_per_student !== null && s.reviews_per_student !== undefined && String(s.reviews_per_student).trim() !== ""
+      ? String(s.reviews_per_student)
+      : fallbackRec;
+  renderUnitStats();
   $("statsIdHeader").textContent = "學號";
   $("statsNameHeader").textContent = "姓名";
   $("setCourseGoal").value = s.course_goal || "";
@@ -438,10 +470,16 @@ async function runGroupstuSync(btn, courseId = null) {
     if (!res.ok || !data.ok) {
       throw new Error(data.error || "sync_failed");
     }
-    const msg = `已同步 ${data.coursesSynced} 門課程、${data.studentsSynced} 位學生`;
+    let msg = `已同步 ${data.coursesSynced} 門課程、${data.studentsSynced} 位學生`;
     if (courseId) {
-      await loadSettings();
+      if (data.unitStats) {
+        lastUnitStats = data.unitStats;
+        const u = data.unitStats;
+        msg += `｜共 ${u.totalUnits} 單位（${u.groupUnits} 組＋${u.soloUnits} 個人），已自動設定互評預設 ${u.recommendedReviews} 份`;
+      }
       await loadStats();
+      await loadSettings();
+      localStorage.setItem("settingsUpdated", Date.now().toString());
       showSaveNotice(true, msg);
     } else {
       await showCourseSelector();
@@ -851,6 +889,10 @@ async function loadStats() {
   lastSubmissionCount = data.submissionCount || 0;
   lastStatsItems = data.items || [];
   lastRoster = data.roster || [];
+  if (data.unitStats) {
+    lastUnitStats = data.unitStats;
+    renderUnitStats();
+  }
   currentReviewOpen = !!data.reviewOpen;
   currentReviewManualOpen = data.reviewManualOpen !== undefined ? !!data.reviewManualOpen : currentReviewOpen;
   currentReviewExpired = !!data.reviewExpired;

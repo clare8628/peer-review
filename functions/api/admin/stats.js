@@ -1,4 +1,4 @@
-import { json, optionsResponse, requireAdmin, ensureReviewDeadlineColumn, getReviewStatus } from "../_utils.js";
+import { json, optionsResponse, requireAdmin, ensureReviewDeadlineColumn, getReviewStatus, computeCourseUnitStats } from "../_utils.js";
 
 export async function onRequestOptions() {
   return optionsResponse();
@@ -42,7 +42,12 @@ export async function onRequestGet({ request, env }) {
 
   const reviewStatus = getReviewStatus(courseRow || {});
   const reviewOpen = reviewStatus.isOpen;
+  const unitStats = computeCourseUnitStats(studentRows, submissions);
   const configuredN = Number(courseRow && courseRow.reviews_per_student);
+  const effectiveN =
+    Number.isFinite(configuredN) && configuredN > 0
+      ? configuredN
+      : unitStats.recommendedReviews;
 
   const submittedIds = new Set(submissions.map((s) => s.student_id));
   const studentMetaById = new Map();
@@ -108,7 +113,7 @@ export async function onRequestGet({ request, env }) {
     const eligibleCount = Math.max(0, submissions.length - excludedCount);
     const targetCount =
       reviewOpen && eligibleCount > 0
-        ? (Number.isFinite(configuredN) && configuredN > 0 ? Math.min(configuredN, eligibleCount) : eligibleCount)
+        ? Math.min(effectiveN, eligibleCount)
         : 0;
     const doneCount = reviewCountByReviewer.get(studentId) || 0;
 
@@ -156,6 +161,7 @@ export async function onRequestGet({ request, env }) {
     reviewManualOpen: reviewStatus.manualOpen,
     reviewExpired: reviewStatus.expired,
     reviewDeadline: reviewStatus.deadline,
+    unitStats,
     totalAssignments: totalTargetReviews,
     completedAssignments: completedReviews,
     submissionCount: submissions.length,

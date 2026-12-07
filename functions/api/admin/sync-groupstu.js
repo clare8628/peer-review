@@ -1,4 +1,4 @@
-import { json, optionsResponse, requireAdmin } from "../_utils.js";
+import { json, optionsResponse, requireAdmin, computeCourseUnitStats } from "../_utils.js";
 import { syncGroupstuCourses, syncGroupstuStudents } from "../_groupstu.js";
 
 export async function onRequestOptions() {
@@ -17,9 +17,24 @@ export async function onRequestPost({ request, env }) {
     return json({ ok: false, error: roster.error }, 502);
   }
 
+  let unitStats = null;
+  if (courseId) {
+    const [studentsRes, subsRes] = await env.DB.batch([
+      env.DB.prepare("SELECT student_id, group_name, is_leader FROM students WHERE course_id = ?").bind(courseId),
+      env.DB.prepare("SELECT student_id FROM submissions WHERE course_id = ?").bind(courseId),
+    ]);
+    unitStats = computeCourseUnitStats(studentsRes.results || [], subsRes.results || []);
+    await env.DB.prepare(
+      "UPDATE course_settings SET reviews_per_student = ?, updated_at = datetime('now') WHERE course_id = ?"
+    )
+      .bind(String(unitStats.recommendedReviews), courseId)
+      .run();
+  }
+
   return json({
     ok: true,
     coursesSynced: roster.coursesSynced,
     studentsSynced: roster.studentsSynced,
+    unitStats,
   });
 }

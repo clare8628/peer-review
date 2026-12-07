@@ -1,4 +1,4 @@
-import { json, optionsResponse, getSettings, getCourseSettings, shuffle, getStudentGroupRole, getReviewStatus } from "./_utils.js";
+import { json, optionsResponse, getSettings, getCourseSettings, shuffle, getStudentGroupRole, getReviewStatus, calcRecommendedReviews } from "./_utils.js";
 
 export async function onRequestOptions() {
   return optionsResponse();
@@ -88,10 +88,11 @@ export async function onRequestGet({ request, env }) {
 
   const doneCount = items.filter((i) => i.completed).length;
   const configured = Number(settings.reviews_per_student);
+  const dynamicDefault = calcRecommendedReviews(submissions.length);
   const requiredReviews =
     Number.isFinite(configured) && configured > 0
       ? Math.min(configured, items.length)
-      : items.length;
+      : Math.min(dynamicDefault, items.length);
 
   return json({
     ok: true,

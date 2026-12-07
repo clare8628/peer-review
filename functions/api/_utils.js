@@ -55,6 +55,73 @@ export function getReviewStatus(settings) {
   };
 }
 
+// Scheme 2 (High-coverage observation):
+// Recommended reviews per unit = min(N - 1, max(3, ceil(N * 0.5)), 10).
+export function calcRecommendedReviews(unitCount) {
+  const n = Number(unitCount) || 0;
+  if (n <= 1) return 1;
+  return Math.min(n - 1, Math.max(3, Math.ceil(n * 0.5)), 10);
+}
+
+// Computes unit counts where each effective group (a group with a leader)
+// counts as 1 unit and each ungrouped student counts as 1 individual unit.
+export function computeCourseUnitStats(studentRows = [], submissions = []) {
+  const effectiveGroups = new Set();
+  for (const st of studentRows) {
+    const g = String(st.group_name || "").trim();
+    if (g && st.is_leader) effectiveGroups.add(g);
+  }
+
+  const seenStudentIds = new Set();
+  const studentEffectiveGroup = new Map();
+  let soloUnits = 0;
+
+  for (const st of studentRows) {
+    if (seenStudentIds.has(st.student_id)) continue;
+    seenStudentIds.add(st.student_id);
+    const g = String(st.group_name || "").trim();
+    const effGroup = g && effectiveGroups.has(g) ? g : "";
+    studentEffectiveGroup.set(st.student_id, effGroup);
+    if (!effGroup) soloUnits += 1;
+  }
+
+  const submittedGroupSet = new Set();
+  const submittedSoloSet = new Set();
+
+  for (const sub of submissions) {
+    if (!seenStudentIds.has(sub.student_id)) {
+      seenStudentIds.add(sub.student_id);
+      studentEffectiveGroup.set(sub.student_id, "");
+      soloUnits += 1;
+    }
+    const effGroup = studentEffectiveGroup.get(sub.student_id) || "";
+    if (effGroup) submittedGroupSet.add(effGroup);
+    else submittedSoloSet.add(sub.student_id);
+  }
+
+  const groupUnits = effectiveGroups.size;
+  const totalUnits = groupUnits + soloUnits;
+  const submittedGroupUnits = submittedGroupSet.size;
+  const submittedSoloUnits = submittedSoloSet.size;
+  const submittedUnits = submittedGroupUnits + submittedSoloUnits;
+
+  const basisUnits = submittedUnits >= 2 ? submittedUnits : totalUnits;
+  const basisType = submittedUnits >= 2 ? "submitted" : "total";
+  const recommendedReviews = calcRecommendedReviews(basisUnits);
+
+  return {
+    groupUnits,
+    soloUnits,
+    totalUnits,
+    submittedGroupUnits,
+    submittedSoloUnits,
+    submittedUnits,
+    basisUnits,
+    basisType,
+    recommendedReviews,
+  };
+}
+
 export async function getCurrentCourse(db) {
   // Get the most recently created course (default current course)
   const { results } = await db.prepare(
