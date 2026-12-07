@@ -365,6 +365,7 @@ $("selectCourseBtn").addEventListener("click", async () => {
 });
 
 async function enterDashboard() {
+  userEditedReviewsPerStudent = false;
   $("adminLoginCard").classList.add("hidden");
   $("courseSelectorCard").style.display = "none";
   $("mainWrap").classList.add("wide");
@@ -380,8 +381,13 @@ async function enterDashboard() {
 }
 
 let lastUnitStats = null;
+let userEditedReviewsPerStudent = false;
 
-function renderUnitStats() {
+$("setReviewsPerStudent").addEventListener("input", () => {
+  userEditedReviewsPerStudent = true;
+});
+
+function renderUnitStats({ forceFill = false } = {}) {
   const badge = $("unitCountBadge");
   const detail = $("unitCountDetail");
   const input = $("setReviewsPerStudent");
@@ -404,6 +410,9 @@ function renderUnitStats() {
   }
   if (input) {
     input.placeholder = `建議 ${u.recommendedReviews} 份（留空 = 自動套用建議值）`;
+    if (forceFill || (!userEditedReviewsPerStudent && document.activeElement !== input)) {
+      input.value = String(u.recommendedReviews);
+    }
   }
 }
 
@@ -420,11 +429,14 @@ async function loadSettings() {
   $("setSemester").value = data.semester || "";
   $("setCourseName").value = s.course_name || "";
   $("setClassSize").value = s.class_size || "";
-  const fallbackRec = lastUnitStats ? String(lastUnitStats.recommendedReviews) : "3";
-  $("setReviewsPerStudent").value =
-    s.reviews_per_student !== null && s.reviews_per_student !== undefined && String(s.reviews_per_student).trim() !== ""
-      ? String(s.reviews_per_student)
-      : fallbackRec;
+  if (lastUnitStats && !userEditedReviewsPerStudent) {
+    $("setReviewsPerStudent").value = String(lastUnitStats.recommendedReviews);
+  } else {
+    $("setReviewsPerStudent").value =
+      s.reviews_per_student !== null && s.reviews_per_student !== undefined && String(s.reviews_per_student).trim() !== ""
+        ? String(s.reviews_per_student)
+        : "3";
+  }
   renderUnitStats();
   $("statsIdHeader").textContent = "學號";
   $("statsNameHeader").textContent = "姓名";
@@ -472,8 +484,10 @@ async function runGroupstuSync(btn, courseId = null) {
     }
     let msg = `已同步 ${data.coursesSynced} 門課程、${data.studentsSynced} 位學生`;
     if (courseId) {
+      userEditedReviewsPerStudent = false;
       if (data.unitStats) {
         lastUnitStats = data.unitStats;
+        renderUnitStats({ forceFill: true });
         const u = data.unitStats;
         msg += `｜共 ${u.totalUnits} 單位（${u.groupUnits} 組＋${u.soloUnits} 個人），已自動設定互評預設 ${u.recommendedReviews} 份`;
       }
@@ -664,6 +678,7 @@ $("openReviewBtn").addEventListener("click", async () => {
         assignment_generated: "1",
         review_deadline: deadlineIso,
         announcement: updatedAnnouncement,
+        reviews_per_student: ($("setReviewsPerStudent")?.value || "").trim(),
       }),
     });
     const data = await res.json().catch(() => ({}));
