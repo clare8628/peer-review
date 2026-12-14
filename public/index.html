@@ -95,17 +95,19 @@
       </div>
     </div>
 
-    <!-- Step A: verify identity against 學生分組系統 (id/name + password) -->
+    <!-- Step A: verify identity against 學生分組系統 (name + student ID) -->
     <div id="passwordStep" class="hidden">
-      <h2 data-i18n="step_login">驗證身份</h2>
+      <h2 data-i18n="step_login">學生登入</h2>
       <div id="loginError" class="notice error hidden"></div>
-      <label id="studentIdLabel" data-i18n="student_id">學號</label>
-      <input type="text" id="studentId" autocomplete="off" />
-      <label data-i18n="login_password_label">密碼（預設為學號）</label>
-      <input type="password" id="uploadPassword" autocomplete="off" />
-      <div class="btn-row">
-        <button class="btn" id="verifyBtn" data-i18n="verify_btn">驗證</button>
-      </div>
+      <form id="loginForm">
+        <label for="studentId" data-i18n="login_account_label">姓名（帳號）</label>
+        <input type="text" id="studentId" placeholder="王小明" required autocomplete="off" />
+        <label for="uploadPassword" data-i18n="login_password_label">學號（密碼）</label>
+        <input type="password" id="uploadPassword" placeholder="410001" required autocomplete="off" />
+        <div class="btn-row">
+          <button type="submit" class="btn" id="verifyBtn" data-i18n="verify_btn">登入</button>
+        </div>
+      </form>
       <p class="subtitle"><a href="#" id="changeCourseLink" data-i18n="change_course_link">重新選擇學年度／課程</a></p>
     </div>
 

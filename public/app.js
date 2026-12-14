@@ -69,8 +69,7 @@ function pickQuote() {
 let idLabelText = null;
 
 function applyIdLabel() {
-  const el = $("studentIdLabel");
-  if (el) el.textContent = idLabelText || t("student_id");
+  // Login form labels are fixed to match groupstu (姓名（帳號） / 學號（密碼）).
 }
 
 function applySortIdLabel() {
@@ -322,7 +321,8 @@ $("logoutBtn").addEventListener("click", doLogout);
 $("headerLogoutBtn").addEventListener("click", doLogout);
 
 // ---------- Step A: verify identity against 學生分組系統 ----------
-$("verifyBtn").addEventListener("click", async () => {
+$("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
   const account = $("studentId").value.trim();
   const password = $("uploadPassword").value.trim();
   const courseId = getCourseId();
@@ -343,7 +343,8 @@ $("verifyBtn").addEventListener("click", async () => {
     });
     const data = await res.json();
     if (!data.ok) {
-      $("loginError").textContent = t("login_error");
+      const codeErrors = new Set(["missing_fields", "course_not_linked", "wrong_credentials", "login_failed"]);
+      $("loginError").textContent = (data.error && !codeErrors.has(data.error)) ? data.error : t("login_error");
       $("loginError").classList.remove("hidden");
       return;
     }
