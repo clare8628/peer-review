@@ -1502,8 +1502,37 @@ table.stats-table th { color: var(--text-muted); font-weight: 600; }
   color: var(--muted);
 }
 
+.sim-frame-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.student-sim-frame-wrap {
+  margin-top: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.student-sim-frame-wrap iframe {
+  display: block;
+  width: 100%;
+  height: 760px;
+  border: 0;
+  background: #fff;
+}
+
 @media (max-width: 720px) {
   .student-sim-controls {
     grid-template-columns: 1fr;
+  }
+  .sim-frame-actions {
+    margin-left: 0;
+  }
+  .student-sim-frame-wrap iframe {
+    height: 620px;
   }
 }

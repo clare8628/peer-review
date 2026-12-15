@@ -85,7 +85,7 @@
     <div class="student-sim-panel-header">
       <div>
         <h2 style="margin:0;">🎭 學生模擬登入</h2>
-        <p class="subtitle" style="margin:4px 0 0;">選擇一位學生，即可依其分組與角色身份模擬上傳／檢視作品或進入全螢幕同儕互評。</p>
+        <p class="subtitle" style="margin:4px 0 0;">選擇該課程的某位學生，即可直接看到並操作該學生登入後的畫面。</p>
       </div>
       <button type="button" class="btn secondary" id="closeStudentSimPanelBtn">✕ 收合</button>
     </div>
@@ -105,11 +105,14 @@
       <div class="sim-identity-top">
         <span class="sim-category-badge" id="headerSimCategoryBadge"></span>
         <span class="sim-identity-meta" id="headerSimDetailText"></span>
+        <div class="sim-frame-actions">
+          <button type="button" class="btn secondary btn-sm" id="headerSimRefreshBtn" title="重新載入模擬畫面">↻ 重新載入</button>
+          <a class="btn secondary btn-sm" id="headerSimOpenNewTab" href="/" target="_blank" rel="noopener">↗ 新分頁開啟</a>
+        </div>
       </div>
       <p class="sim-rights-text" id="headerSimRightsText"></p>
-      <div class="btn-row" style="margin-top:12px;">
-        <button type="button" class="btn hidden" id="headerSimUploadBtn">📤 上傳作品</button>
-        <button type="button" class="btn hidden" id="headerSimReviewBtn">⭐ 開啟全螢幕互評投票</button>
+      <div class="student-sim-frame-wrap" id="studentSimFrameWrap">
+        <iframe id="studentSimFrame" title="學生模擬登入畫面" src="about:blank"></iframe>
       </div>
     </div>
   </div>

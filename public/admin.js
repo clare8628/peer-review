@@ -1109,21 +1109,43 @@ function getSimulatedStudentRoleInfo(student) {
   };
 }
 
+let currentSimFrameUrl = "";
+
+function clearStudentSimFrame() {
+  currentSimFrameUrl = "";
+  const frame = $("studentSimFrame");
+  if (frame && frame.src !== "about:blank") {
+    frame.src = "about:blank";
+  }
+}
+
+function buildStudentSimUrl(sid) {
+  if (!sid || !currentCourseId) return "";
+  const student = simRosterCache.find((i) => i.studentId === sid);
+  const name = student ? student.name || student.studentName || "" : "";
+  const q = new URLSearchParams({
+    course: String(currentCourseId),
+    simulateStudentId: sid,
+    simulateName: name,
+    simulateAction: "upload",
+  });
+  return `/?${q.toString()}`;
+}
+
 function updateHeaderSimActions() {
   const sel = $("headerSimStudentSelect");
   const card = $("headerSimIdentityCard");
   const badge = $("headerSimCategoryBadge");
   const detailEl = $("headerSimDetailText");
   const rightsEl = $("headerSimRightsText");
-  const uploadBtn = $("headerSimUploadBtn");
-  const reviewBtn = $("headerSimReviewBtn");
-  if (!sel || !card || !uploadBtn || !reviewBtn) return;
+  const frame = $("studentSimFrame");
+  const openNewTab = $("headerSimOpenNewTab");
+  if (!sel || !card || !frame) return;
 
   const sid = sel.value;
   if (!sid) {
     card.classList.add("hidden");
-    uploadBtn.classList.add("hidden");
-    reviewBtn.classList.add("hidden");
+    clearStudentSimFrame();
     return;
   }
 
@@ -1131,6 +1153,7 @@ function updateHeaderSimActions() {
   const info = getSimulatedStudentRoleInfo(student);
   if (!info) {
     card.classList.add("hidden");
+    clearStudentSimFrame();
     return;
   }
 
@@ -1140,15 +1163,12 @@ function updateHeaderSimActions() {
   detailEl.textContent = info.detail;
   rightsEl.textContent = info.rights;
 
-  uploadBtn.classList.remove("hidden");
-  reviewBtn.classList.remove("hidden");
-
-  if (info.canUpload) {
-    uploadBtn.textContent = info.hasEffectiveGroup ? "📤 上傳／管理本組作品" : "📤 上傳個人作品";
-    uploadBtn.classList.remove("secondary");
-  } else {
-    uploadBtn.textContent = "👁 查看本組作品（唯讀）";
-    uploadBtn.classList.add("secondary");
+  const panel = $("studentSimPanel");
+  const url = buildStudentSimUrl(sid);
+  if (openNewTab && url) openNewTab.href = url;
+  if (panel && !panel.classList.contains("hidden") && url && url !== currentSimFrameUrl) {
+    currentSimFrameUrl = url;
+    frame.src = url;
   }
 }
 
@@ -1196,6 +1216,8 @@ if ($("toggleStudentSimBtn")) {
     if (opening) {
       renderSimStudentOptions();
       panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } else {
+      clearStudentSimFrame();
     }
   });
 }
@@ -1203,6 +1225,7 @@ if ($("toggleStudentSimBtn")) {
 if ($("closeStudentSimPanelBtn")) {
   $("closeStudentSimPanelBtn").addEventListener("click", () => {
     $("studentSimPanel").classList.add("hidden");
+    clearStudentSimFrame();
   });
 }
 
@@ -1214,34 +1237,15 @@ if ($("headerSimStudentSelect")) {
   $("headerSimStudentSelect").addEventListener("change", updateHeaderSimActions);
 }
 
-if ($("headerSimUploadBtn")) {
-  $("headerSimUploadBtn").addEventListener("click", () => {
-    const sid = $("headerSimStudentSelect").value;
-    if (!sid || !currentCourseId) return;
-    const student = simRosterCache.find((i) => i.studentId === sid);
-    const name = student ? student.name || student.studentName || "" : "";
-    const q = new URLSearchParams({
-      course: String(currentCourseId),
-      simulateStudentId: sid,
-      simulateName: name,
-      simulateAction: "upload",
-    });
-    openFrontendPreview(`/?${q.toString()}`);
-  });
-}
-
-if ($("headerSimReviewBtn")) {
-  $("headerSimReviewBtn").addEventListener("click", () => {
-    const sid = $("headerSimStudentSelect").value;
-    if (!sid || !currentCourseId) return;
-    const student = simRosterCache.find((i) => i.studentId === sid);
-    const name = student ? student.name || student.studentName || "" : "";
-    const q = new URLSearchParams({
-      course: String(currentCourseId),
-      simulateStudentId: sid,
-      simulateName: name,
-    });
-    window.open(`/review.html?${q.toString()}`, "_blank", "noopener");
+if ($("headerSimRefreshBtn")) {
+  $("headerSimRefreshBtn").addEventListener("click", () => {
+    const sid = $("headerSimStudentSelect") ? $("headerSimStudentSelect").value : "";
+    const url = buildStudentSimUrl(sid);
+    const frame = $("studentSimFrame");
+    if (frame && url) {
+      currentSimFrameUrl = url;
+      frame.src = url;
+    }
   });
 }
 
