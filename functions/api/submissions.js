@@ -1,10 +1,11 @@
-import { json, optionsResponse, getStudentGroupRole } from "./_utils.js";
+import { json, optionsResponse, getStudentGroupRole, ensureSubmissionDetailColumns } from "./_utils.js";
 
 export async function onRequestOptions() {
   return optionsResponse();
 }
 
 export async function onRequestGet({ request, env }) {
+  await ensureSubmissionDetailColumns(env.DB);
   const url = new URL(request.url);
   const studentId = url.searchParams.get("studentId");
   const courseId = parseInt(url.searchParams.get("courseId"), 10);
@@ -39,21 +40,31 @@ export async function onRequestGet({ request, env }) {
 }
 
 export async function onRequestPost({ request, env }) {
+  await ensureSubmissionDetailColumns(env.DB);
   const body = await request.json().catch(() => ({}));
-  const { studentId, name, type, content, title } = body;
+  const { studentId, name, content, title } = body;
+  const type = body.type || "url";
+  const problem = String(body.problem || "").trim();
+  const features = String(body.features || "").trim();
   const courseId = parseInt(body.courseId, 10);
 
-  if (!studentId || !name || !type) {
+  if (!studentId || !name) {
     return json({ ok: false, error: "missing_fields" }, 400);
   }
   if (!["text", "url"].includes(type)) {
     return json({ ok: false, error: "invalid_type" }, 400);
   }
-  if (!content || !content.trim()) {
-    return json({ ok: false, error: "missing_content" }, 400);
-  }
   if (!title || !title.trim()) {
     return json({ ok: false, error: "missing_title" }, 400);
+  }
+  if (!problem) {
+    return json({ ok: false, error: "missing_problem" }, 400);
+  }
+  if (!features) {
+    return json({ ok: false, error: "missing_features" }, 400);
+  }
+  if (!content || !content.trim()) {
+    return json({ ok: false, error: "missing_content" }, 400);
   }
 
   let targetStudentId = studentId;
@@ -73,27 +84,31 @@ export async function onRequestPost({ request, env }) {
 
   if (courseId) {
     await env.DB.prepare(
-      `INSERT INTO submissions (student_id, student_name, type, content, title, course_id)
-       VALUES (?, ?, ?, ?, ?, ?)
+      `INSERT INTO submissions (student_id, student_name, type, content, title, problem, features, course_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(course_id, student_id) DO UPDATE SET
          student_name = excluded.student_name,
          type = excluded.type,
          content = excluded.content,
-         title = excluded.title`
+         title = excluded.title,
+         problem = excluded.problem,
+         features = excluded.features`
     )
-      .bind(targetStudentId, targetName, type, content.trim(), title.trim(), courseId)
+      .bind(targetStudentId, targetName, type, content.trim(), title.trim(), problem, features, courseId)
       .run();
   } else {
     await env.DB.prepare(
-      `INSERT INTO submissions (student_id, student_name, type, content, title)
-       VALUES (?, ?, ?, ?, ?)
+      `INSERT INTO submissions (student_id, student_name, type, content, title, problem, features)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(course_id, student_id) DO UPDATE SET
          student_name = excluded.student_name,
          type = excluded.type,
          content = excluded.content,
-         title = excluded.title`
+         title = excluded.title,
+         problem = excluded.problem,
+         features = excluded.features`
     )
-      .bind(studentId, name, type, content.trim(), title.trim())
+      .bind(studentId, name, type, content.trim(), title.trim(), problem, features)
       .run();
   }
 

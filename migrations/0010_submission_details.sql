@@ -1,0 +1,2 @@
+ALTER TABLE submissions ADD COLUMN problem TEXT NOT NULL DEFAULT '';
+ALTER TABLE submissions ADD COLUMN features TEXT NOT NULL DEFAULT '';

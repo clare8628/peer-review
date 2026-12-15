@@ -207,6 +207,16 @@ function renderDetail(item) {
   // Build large work preview
   const preview = $("detailWorkPreview");
   preview.innerHTML = "";
+  if (item.problem || item.features) {
+    const infoBox = document.createElement("div");
+    infoBox.className = "detail-text-content";
+    infoBox.style.marginBottom = "12px";
+    const parts = [];
+    if (item.problem) parts.push(`【解決的問題（需求）】\n${item.problem}`);
+    if (item.features) parts.push(`【主要功能】\n${item.features}`);
+    infoBox.textContent = parts.join("\n\n");
+    preview.appendChild(infoBox);
+  }
   if (item.type === "text") {
     const block = document.createElement("div");
     block.className = "detail-text-content";

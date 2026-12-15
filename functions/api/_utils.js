@@ -211,3 +211,17 @@ export async function getStudentGroupRole(db, courseId, studentId) {
     canUpload: !hasEffectiveGroup || isLeader || isVice,
   };
 }
+
+let submissionDetailColumnsEnsured = false;
+
+export async function ensureSubmissionDetailColumns(db) {
+  if (submissionDetailColumnsEnsured) return;
+  for (const col of ["problem", "features"]) {
+    try {
+      await db.prepare(`ALTER TABLE submissions ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`).run();
+    } catch (e) {
+      // Column already exists; ignore.
+    }
+  }
+  submissionDetailColumnsEnsured = true;
+}

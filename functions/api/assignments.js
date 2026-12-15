@@ -1,4 +1,4 @@
-import { json, optionsResponse, getSettings, getCourseSettings, shuffle, getStudentGroupRole, getReviewStatus, calcRecommendedReviews } from "./_utils.js";
+import { json, optionsResponse, getSettings, getCourseSettings, shuffle, getStudentGroupRole, getReviewStatus, calcRecommendedReviews, ensureSubmissionDetailColumns } from "./_utils.js";
 
 export async function onRequestOptions() {
   return optionsResponse();
@@ -9,6 +9,7 @@ export async function onRequestOptions() {
 // strictly excluding the reviewer's own submission and any submission
 // authored by a member of the reviewer's own group.
 export async function onRequestGet({ request, env }) {
+  await ensureSubmissionDetailColumns(env.DB);
   const url = new URL(request.url);
   const studentId = (url.searchParams.get("studentId") || "").trim();
   const courseId = parseInt(url.searchParams.get("courseId"), 10);
@@ -32,7 +33,7 @@ export async function onRequestGet({ request, env }) {
   const queries = courseId
     ? [
         env.DB.prepare(
-          `SELECT s.id AS submission_id, s.student_id AS author_student_id, s.type, s.content, s.title,
+          `SELECT s.id AS submission_id, s.student_id AS author_student_id, s.type, s.content, s.title, s.problem, s.features,
                   COALESCE(st.group_name, '') AS author_group
            FROM submissions s
            LEFT JOIN students st ON st.course_id = s.course_id AND st.student_id = s.student_id
@@ -44,7 +45,7 @@ export async function onRequestGet({ request, env }) {
       ]
     : [
         env.DB.prepare(
-          `SELECT s.id AS submission_id, s.student_id AS author_student_id, s.type, s.content, s.title,
+          `SELECT s.id AS submission_id, s.student_id AS author_student_id, s.type, s.content, s.title, s.problem, s.features,
                   COALESCE(st.group_name, '') AS author_group
            FROM submissions s
            LEFT JOIN students st ON st.course_id = s.course_id AND st.student_id = s.student_id`
@@ -80,6 +81,8 @@ export async function onRequestGet({ request, env }) {
       type: s.type,
       content: s.content,
       title: s.title,
+      problem: s.problem || "",
+      features: s.features || "",
       completed: !!existing,
       stars: existing ? existing.stars : 0,
       comment: existing ? existing.comment : "",

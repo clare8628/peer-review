@@ -359,19 +359,12 @@ $("loginForm").addEventListener("submit", async (e) => {
 });
 
 // ---------- Step B: submit work ----------
-document.querySelectorAll(".type-tab").forEach((tab) => {
-  tab.addEventListener("click", () => {
-    document.querySelectorAll(".type-tab").forEach((t2) => t2.classList.remove("active"));
-    tab.classList.add("active");
-    currentType = tab.dataset.type;
-    $("fieldText").classList.toggle("hidden", currentType !== "text");
-    $("fieldUrl").classList.toggle("hidden", currentType !== "url");
-  });
-});
-
 $("submitWorkBtn").addEventListener("click", async () => {
   const name = $("studentName").value.trim();
   const title = $("workTitle").value.trim();
+  const problem = $("workProblem").value.trim();
+  const features = $("workFeatures").value.trim();
+  const url = $("workUrl").value.trim();
   $("submitError").classList.add("hidden");
 
   if (!name) return;
@@ -380,22 +373,32 @@ $("submitWorkBtn").addEventListener("click", async () => {
     $("submitError").classList.remove("hidden");
     return;
   }
+  if (!problem) {
+    $("submitError").textContent = "請填寫「解決的問題（需求）」。";
+    $("submitError").classList.remove("hidden");
+    return;
+  }
+  if (!features) {
+    $("submitError").textContent = "請填寫「主要功能」。";
+    $("submitError").classList.remove("hidden");
+    return;
+  }
+  if (!url) {
+    $("submitError").textContent = "請填寫「作品網址」。";
+    $("submitError").classList.remove("hidden");
+    return;
+  }
 
   const payload = {
     studentId: session.studentId,
     name,
-    type: currentType,
+    type: "url",
     title,
+    problem,
+    features,
+    content: url,
     courseId: getCourseId(),
   };
-
-  if (currentType === "text") {
-    payload.content = $("workText").value.trim();
-    if (!payload.content) return;
-  } else if (currentType === "url") {
-    payload.content = $("workUrl").value.trim();
-    if (!payload.content) return;
-  }
 
   $("submitWorkBtn").disabled = true;
   try {
@@ -406,13 +409,18 @@ $("submitWorkBtn").addEventListener("click", async () => {
     });
     const data = await res.json();
     if (data.ok) {
-      session = { studentId: session.studentId, name };
-      localStorage.setItem("session", JSON.stringify(session));
+      session = { ...session, studentId: session.studentId, name };
+      if (!session.isSimulation) {
+        localStorage.setItem("session", JSON.stringify(session));
+      }
       updateAuthButtonLabel();
       $("submitNotice").classList.remove("hidden");
       await loadMySubmission();
       await loadGallery();
       await loadCourseInfo();
+    } else {
+      $("submitError").textContent = data.error || "送出失敗，請稍後再試。";
+      $("submitError").classList.remove("hidden");
     }
   } finally {
     $("submitWorkBtn").disabled = false;
@@ -426,12 +434,32 @@ function renderPreview(container, item) {
     h.textContent = item.title;
     container.appendChild(h);
   }
+  if (item.problem) {
+    const p = document.createElement("div");
+    p.className = "text-block";
+    p.style.marginBottom = "8px";
+    const strong = document.createElement("strong");
+    strong.textContent = "解決的問題（需求）：";
+    p.appendChild(strong);
+    p.appendChild(document.createTextNode("\n" + item.problem));
+    container.appendChild(p);
+  }
+  if (item.features) {
+    const f = document.createElement("div");
+    f.className = "text-block";
+    f.style.marginBottom = "8px";
+    const strong = document.createElement("strong");
+    strong.textContent = "主要功能：";
+    f.appendChild(strong);
+    f.appendChild(document.createTextNode("\n" + item.features));
+    container.appendChild(f);
+  }
   if (item.type === "text") {
     const div = document.createElement("div");
     div.className = "text-block";
     div.textContent = item.content;
     container.appendChild(div);
-  } else if (item.type === "url") {
+  } else if (item.content) {
     const a = document.createElement("a");
     a.href = item.content;
     a.target = "_blank";
@@ -482,6 +510,10 @@ async function loadMySubmission() {
   if (data.ok && data.submission) {
     $("mySubmissionBlock").classList.remove("hidden");
     $("submitWorkBtn").textContent = t("resubmit_btn");
+    $("workTitle").value = data.submission.title || "";
+    $("workProblem").value = data.submission.problem || "";
+    $("workFeatures").value = data.submission.features || "";
+    $("workUrl").value = data.submission.type === "url" ? (data.submission.content || "") : "";
     renderPreview($("mySubmissionPreview"), data.submission);
   } else {
     $("mySubmissionBlock").classList.add("hidden");
@@ -501,7 +533,8 @@ $("deleteSubmissionBtn").addEventListener("click", async () => {
     const data = await res.json();
     if (data.ok) {
       $("workTitle").value = "";
-      $("workText").value = "";
+      $("workProblem").value = "";
+      $("workFeatures").value = "";
       $("workUrl").value = "";
       await loadMySubmission();
       await loadGallery();
