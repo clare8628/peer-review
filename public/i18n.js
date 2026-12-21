@@ -1,6 +1,6 @@
 const I18N = {
   zh: {
-    app_title: "作業同儕互評平台",
+    app_title: "成果與同儕互評系統",
     step_pick_course: "選擇學年度與課程",
     pick_semester: "學年度",
     pick_course: "課程",
