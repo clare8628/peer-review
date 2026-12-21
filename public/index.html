@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>作業同儕互評平台</title>
-<link rel="stylesheet" href="/style.css?v=20261215" />
+<link rel="stylesheet" href="/style.css?v=20261221" />
 </head>
 <body>
 
@@ -16,6 +16,7 @@
   <div class="header-center">
     <select class="course-switcher hidden" id="headerCourseSelect" aria-label="切換課程"></select>
     <button class="lang-toggle" id="authButton" data-i18n="student_login_btn">學生登入</button>
+    <a class="header-review-badge hidden" id="headerReviewBadge" href="/review.html"></a>
     <button class="lang-toggle hidden" id="headerLogoutBtn" data-i18n="logout">登出</button>
   </div>
   <div class="top-actions">
@@ -59,6 +60,18 @@
 <section class="quote-band">
   <p id="quoteTextZh" class="quote-zh"></p>
   <p id="quoteTextEn" class="quote-en"></p>
+</section>
+
+<!-- Layer 3.5: Student peer review task banner (shown when logged in & review is open) -->
+<section class="student-review-banner hidden" id="studentReviewBanner" aria-live="polite">
+  <div class="srb-left">
+    <span class="srb-badge" id="studentReviewBadge"></span>
+    <div class="srb-text">
+      <strong id="studentReviewTitle"></strong>
+      <p id="studentReviewDesc"></p>
+    </div>
+  </div>
+  <a class="btn srb-cta" id="studentReviewCta" href="/review.html">🚀 前往互評</a>
 </section>
 
 <!-- Layer 4: gallery — the main event -->
@@ -120,6 +133,14 @@
         <button class="link-btn" id="logoutBtn" data-i18n="logout">登出</button>
       </div>
 
+      <div id="modalReviewBanner" class="modal-review-banner hidden">
+        <div class="mrb-text">
+          <strong id="modalReviewTitle"></strong>
+          <span id="modalReviewDesc"></span>
+        </div>
+        <a class="btn mrb-cta" id="modalReviewCta" href="/review.html">🚀 前往互評</a>
+      </div>
+
       <div id="memberUploadNotice" class="notice info hidden"></div>
 
       <div id="uploadFormSection">
@@ -177,7 +198,7 @@
   </div>
 </div>
 
-<script src="/i18n.js"></script>
-<script src="/app.js?v=20261215"></script>
+<script src="/i18n.js?v=20261221"></script>
+<script src="/app.js?v=20261221"></script>
 </body>
 </html>

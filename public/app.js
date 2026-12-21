@@ -87,6 +87,8 @@ document.querySelectorAll(".lang-tab").forEach((btn) => {
     setTimeout(() => {
       applyIdLabel();
       applySortIdLabel();
+      updateAuthButtonLabel();
+      renderStudentReviewStatus(lastAssignmentsData);
     }, 0);
   });
 });
@@ -202,10 +204,12 @@ function updateAuthButtonLabel() {
 
 function doLogout() {
   session = null;
+  lastAssignmentsData = null;
   localStorage.removeItem("session");
   $("studentId").value = "";
   $("uploadPassword").value = "";
   updateAuthButtonLabel();
+  renderStudentReviewStatus(null);
   closeModal();
 }
 
@@ -553,17 +557,130 @@ function formatReviewDeadline(iso) {
   return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-// ---------- Peer review ----------
-async function loadAssignments() {
+let lastAssignmentsData = null;
+
+function buildReviewWorkspaceUrl(courseId) {
+  const q = new URLSearchParams();
+  if (courseId) q.set("course", courseId);
+  if (session && session.isSimulation) {
+    q.set("simulateStudentId", session.studentId);
+    if (session.name) q.set("simulateName", session.name);
+  }
+  return `/review.html${q.toString() ? "?" + q.toString() : ""}`;
+}
+
+function renderStudentReviewStatus(data) {
+  const headerBadge = $("headerReviewBadge");
+  const mainBanner = $("studentReviewBanner");
+  const modalBanner = $("modalReviewBanner");
+
+  if (!session || !session.studentId || !data || !data.generated) {
+    if (headerBadge) headerBadge.classList.add("hidden");
+    if (mainBanner) mainBanner.classList.add("hidden");
+    if (modalBanner) modalBanner.classList.add("hidden");
+    return;
+  }
+
+  const courseId = getCourseId();
+  const reviewUrl = buildReviewWorkspaceUrl(courseId);
+  const items = data.items || [];
+  const doneCount = data.doneCount ?? items.filter((i) => i.completed).length;
+  const requiredReviews = data.requiredReviews ?? items.length;
+  const remaining = Math.max(0, requiredReviews - doneCount);
+  const isDone = remaining === 0;
+  const deadlineText = formatReviewDeadline(data.reviewDeadline);
+
+  const descText = isDone
+    ? t("banner_review_done_desc")
+        .replace("%1", String(requiredReviews))
+        .replace("%2", String(doneCount))
+    : t("banner_review_pending_desc")
+        .replace("%1", String(remaining))
+        .replace("%2", String(doneCount))
+        .replace("%3", String(requiredReviews));
+
+  const fullDesc = deadlineText
+    ? `${descText}｜${t("banner_review_deadline").replace("%s", deadlineText)}`
+    : descText;
+
+  const ctaLabel = isDone ? t("banner_review_cta_done") : t("banner_review_cta");
+
+  if (headerBadge) {
+    headerBadge.href = reviewUrl;
+    headerBadge.textContent = isDone
+      ? t("header_review_done")
+      : t("header_review_pending").replace("%s", String(remaining));
+    headerBadge.classList.toggle("is-done", isDone);
+    headerBadge.classList.remove("hidden");
+  }
+
+  if (mainBanner) {
+    mainBanner.classList.toggle("is-done", isDone);
+    $("studentReviewBadge").textContent = isDone
+      ? t("header_review_done")
+      : t("header_review_pending").replace("%s", String(remaining));
+    $("studentReviewTitle").textContent = t("banner_review_open_title");
+    $("studentReviewDesc").textContent = fullDesc;
+    const cta = $("studentReviewCta");
+    cta.href = reviewUrl;
+    cta.textContent = ctaLabel;
+    mainBanner.classList.remove("hidden");
+  }
+
+  if (modalBanner) {
+    modalBanner.classList.toggle("is-done", isDone);
+    $("modalReviewTitle").textContent = t("banner_review_open_title");
+    $("modalReviewDesc").textContent = fullDesc;
+    const mCta = $("modalReviewCta");
+    mCta.href = reviewUrl;
+    mCta.textContent = ctaLabel;
+    modalBanner.classList.remove("hidden");
+  }
+
+  const progressTextEl = $("progressText");
+  if (progressTextEl && !$("reviewProgressBlock").classList.contains("hidden")) {
+    progressTextEl.textContent = fullDesc;
+  }
+  const openBtn = $("openReviewWorkspaceBtn");
+  if (openBtn) {
+    openBtn.href = reviewUrl;
+    openBtn.textContent = t("open_review_workspace");
+  }
+}
+
+async function fetchAssignmentsData() {
+  if (!session || !session.studentId) return null;
   const courseId = getCourseId();
   const courseParam = courseId ? `&courseId=${courseId}` : "";
   const res = await fetch(`${API}/assignments?studentId=${encodeURIComponent(session.studentId)}${courseParam}`);
   const data = await res.json();
+  lastAssignmentsData = data;
+  return data;
+}
 
-  if (!data.generated) {
+async function refreshStudentReviewBanner() {
+  if (!session || !session.studentId) {
+    lastAssignmentsData = null;
+    renderStudentReviewStatus(null);
+    return;
+  }
+  try {
+    const data = await fetchAssignmentsData();
+    renderStudentReviewStatus(data);
+  } catch (e) {
+    /* non-fatal */
+  }
+}
+
+// ---------- Peer review ----------
+async function loadAssignments() {
+  const data = await fetchAssignmentsData();
+  renderStudentReviewStatus(data);
+
+  if (!data || !data.generated) {
     const notice = $("reviewNotReady");
-    const dl = formatReviewDeadline(data.reviewDeadline);
-    notice.textContent = data.expired
+    const dl = formatReviewDeadline(data && data.reviewDeadline);
+    notice.textContent = data && data.expired
       ? (dl ? `${t("review_expired")}（截止時間：${dl}）` : t("review_expired"))
       : t("review_not_ready");
     notice.classList.remove("hidden");
@@ -576,26 +693,10 @@ async function loadAssignments() {
   const items = data.items || [];
   const doneCount = data.doneCount ?? items.filter((i) => i.completed).length;
   const requiredReviews = data.requiredReviews ?? items.length;
-  const remaining = Math.max(0, requiredReviews - doneCount);
-  const quotaReached = requiredReviews > 0 && doneCount >= requiredReviews;
   $("reviewProgressBlock").classList.remove("hidden");
   const pct = requiredReviews ? Math.min(100, Math.round((doneCount / requiredReviews) * 100)) : 0;
   $("progressFill").style.width = pct + "%";
-  const deadlineText = formatReviewDeadline(data.reviewDeadline);
-  $("progressText").textContent =
-    `已評 ${doneCount} 份 ／ 還剩 ${remaining} 份未評（規定 ${requiredReviews} 份）` +
-    (deadlineText ? `｜截止：${deadlineText}` : "");
-
-  const openBtn = $("openReviewWorkspaceBtn");
-  if (openBtn) {
-    const q = new URLSearchParams();
-    if (courseId) q.set("course", courseId);
-    if (session && session.isSimulation) {
-      q.set("simulateStudentId", session.studentId);
-      if (session.name) q.set("simulateName", session.name);
-    }
-    openBtn.href = `/review.html${q.toString() ? "?" + q.toString() : ""}`;
-  }
+  renderStudentReviewStatus(data);
 
   const list = $("reviewList");
   list.innerHTML = "";
@@ -874,6 +975,7 @@ async function loadGallery() {
 window.addEventListener("storage", async (e) => {
   if (e.key === "settingsUpdated") {
     await loadCourseInfo();
+    await refreshStudentReviewBanner();
     return;
   }
   // Only follow cross-tab currentCourseId changes when this tab isn't
@@ -913,6 +1015,7 @@ async function trackPageView() {
   if (simSid) {
     session = { studentId: simSid, name: simName || simSid, isSimulation: true };
     updateAuthButtonLabel();
+    await refreshStudentReviewBanner();
     if (simAction === "upload") {
       await openModal();
     }
@@ -920,4 +1023,5 @@ async function trackPageView() {
   }
 
   updateAuthButtonLabel();
+  await refreshStudentReviewBanner();
 })();

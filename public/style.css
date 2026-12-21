@@ -1536,3 +1536,118 @@ table.stats-table th { color: var(--text-muted); font-weight: 600; }
     height: 620px;
   }
 }
+
+/* Student Peer Review Status: Header Badge + Main Banner + Modal Top Banner */
+.header-review-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-decoration: none;
+  background: #fffbeb;
+  color: #b45309;
+  border: 1.5px solid #f59e0b;
+  white-space: nowrap;
+  transition: transform 0.12s, background 0.15s;
+}
+.header-review-badge:hover {
+  transform: translateY(-1px);
+  background: #fef3c7;
+}
+.header-review-badge.is-done {
+  background: #ecfdf5;
+  color: #047857;
+  border-color: #34d399;
+}
+
+.student-review-banner {
+  max-width: 1200px;
+  margin: 0 auto 18px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  border: 1.5px solid #f59e0b;
+  background: #fffbeb;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.student-review-banner.is-done {
+  border-color: #34d399;
+  background: #ecfdf5;
+}
+.srb-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.srb-badge {
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fcd34d;
+  white-space: nowrap;
+}
+.student-review-banner.is-done .srb-badge {
+  background: #d1fae5;
+  color: #065f46;
+  border-color: #6ee7b7;
+}
+.srb-text strong {
+  display: block;
+  font-size: 0.96rem;
+  color: var(--text);
+}
+.srb-text p {
+  margin: 2px 0 0;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+.srb-cta {
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.modal-review-banner {
+  margin: 12px 0 18px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1.5px solid #f59e0b;
+  background: #fffbeb;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.modal-review-banner.is-done {
+  border-color: #34d399;
+  background: #ecfdf5;
+}
+.mrb-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.mrb-text strong {
+  font-size: 0.92rem;
+  color: var(--text);
+}
+.mrb-text span {
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+.mrb-cta {
+  text-decoration: none;
+  padding: 7px 14px;
+  font-size: 0.86rem;
+  white-space: nowrap;
+}
