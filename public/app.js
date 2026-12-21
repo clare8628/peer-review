@@ -897,6 +897,18 @@ function sortItems(items, mode) {
     arr.sort((a, b) =>
       (a.studentId || "").localeCompare(b.studentId || "", undefined, { numeric: true })
     );
+  } else if (mode === "group") {
+    arr.sort((a, b) => {
+      const ga = (a.groupName || "").trim();
+      const gb = (b.groupName || "").trim();
+      if (ga && !gb) return -1;
+      if (!ga && gb) return 1;
+      if (ga && gb) {
+        const cmp = ga.localeCompare(gb, undefined, { numeric: true });
+        if (cmp !== 0) return cmp;
+      }
+      return (a.studentId || "").localeCompare(b.studentId || "", undefined, { numeric: true });
+    });
   } else if (mode === "stars") {
     arr.sort((a, b) => (b.avgStars ?? -1) - (a.avgStars ?? -1));
   } else {
@@ -955,7 +967,13 @@ function renderGallery() {
 
     const author = document.createElement("p");
     author.className = "author";
-    author.textContent = item.studentName;
+    if (item.groupName) {
+      author.textContent = `${item.groupName} · ${item.studentName}`;
+    } else if (currentSort === "group") {
+      author.textContent = `${t("group_individual_label")} · ${item.studentName}`;
+    } else {
+      author.textContent = item.studentName;
+    }
     plaque.appendChild(author);
 
     if (item.avgStars !== null && item.avgStars !== undefined) {
