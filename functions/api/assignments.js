@@ -92,10 +92,9 @@ export async function onRequestGet({ request, env }) {
   const doneCount = items.filter((i) => i.completed).length;
   const configured = Number(settings.reviews_per_student);
   const dynamicDefault = calcRecommendedReviews(submissions.length);
-  const requiredReviews =
-    Number.isFinite(configured) && configured > 0
-      ? Math.min(configured, items.length)
-      : Math.min(dynamicDefault, items.length);
+  const targetReviews =
+    Number.isFinite(configured) && configured > 0 ? configured : dynamicDefault;
+  const requiredReviews = Math.min(targetReviews, items.length);
 
   return json({
     ok: true,
@@ -103,7 +102,9 @@ export async function onRequestGet({ request, env }) {
     expired: false,
     reviewDeadline: reviewStatus.deadline,
     items,
+    eligibleCount: items.length,
     doneCount,
+    targetReviews,
     requiredReviews,
     reviewsPerStudent: requiredReviews,
   });

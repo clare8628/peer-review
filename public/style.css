@@ -1561,6 +1561,12 @@ table.stats-table th { color: var(--text-muted); font-weight: 600; }
   color: #047857;
   border-color: #34d399;
 }
+.header-review-badge.is-waiting {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #93c5fd;
+  pointer-events: none;
+}
 
 .student-review-banner {
   max-width: 1200px;
@@ -1578,6 +1584,10 @@ table.stats-table th { color: var(--text-muted); font-weight: 600; }
 .student-review-banner.is-done {
   border-color: #34d399;
   background: #ecfdf5;
+}
+.student-review-banner.is-waiting {
+  border-color: #93c5fd;
+  background: #eff6ff;
 }
 .srb-left {
   display: flex;
@@ -1599,6 +1609,11 @@ table.stats-table th { color: var(--text-muted); font-weight: 600; }
   background: #d1fae5;
   color: #065f46;
   border-color: #6ee7b7;
+}
+.student-review-banner.is-waiting .srb-badge {
+  background: #dbeafe;
+  color: #1e40af;
+  border-color: #93c5fd;
 }
 .srb-text strong {
   display: block;
@@ -1630,6 +1645,10 @@ table.stats-table th { color: var(--text-muted); font-weight: 600; }
 .modal-review-banner.is-done {
   border-color: #34d399;
   background: #ecfdf5;
+}
+.modal-review-banner.is-waiting {
+  border-color: #93c5fd;
+  background: #eff6ff;
 }
 .mrb-text {
   display: flex;

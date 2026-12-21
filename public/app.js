@@ -584,13 +584,18 @@ function renderStudentReviewStatus(data) {
   const courseId = getCourseId();
   const reviewUrl = buildReviewWorkspaceUrl(courseId);
   const items = data.items || [];
+  const eligibleCount = data.eligibleCount ?? items.length;
   const doneCount = data.doneCount ?? items.filter((i) => i.completed).length;
   const requiredReviews = data.requiredReviews ?? items.length;
+  const targetReviews = data.targetReviews ?? requiredReviews;
+  const isWaiting = eligibleCount === 0 || requiredReviews === 0;
   const remaining = Math.max(0, requiredReviews - doneCount);
-  const isDone = remaining === 0;
+  const isDone = !isWaiting && remaining === 0;
   const deadlineText = formatReviewDeadline(data.reviewDeadline);
 
-  const descText = isDone
+  const descText = isWaiting
+    ? t("banner_review_waiting_desc").replace("%1", String(targetReviews))
+    : isDone
     ? t("banner_review_done_desc")
         .replace("%1", String(requiredReviews))
         .replace("%2", String(doneCount))
@@ -603,37 +608,43 @@ function renderStudentReviewStatus(data) {
     ? `${descText}｜${t("banner_review_deadline").replace("%s", deadlineText)}`
     : descText;
 
+  const badgeText = isWaiting
+    ? t("header_review_waiting")
+    : isDone
+    ? t("header_review_done")
+    : t("header_review_pending").replace("%s", String(remaining));
   const ctaLabel = isDone ? t("banner_review_cta_done") : t("banner_review_cta");
 
   if (headerBadge) {
-    headerBadge.href = reviewUrl;
-    headerBadge.textContent = isDone
-      ? t("header_review_done")
-      : t("header_review_pending").replace("%s", String(remaining));
+    headerBadge.href = isWaiting ? "#" : reviewUrl;
+    headerBadge.textContent = badgeText;
     headerBadge.classList.toggle("is-done", isDone);
+    headerBadge.classList.toggle("is-waiting", isWaiting);
     headerBadge.classList.remove("hidden");
   }
 
   if (mainBanner) {
     mainBanner.classList.toggle("is-done", isDone);
-    $("studentReviewBadge").textContent = isDone
-      ? t("header_review_done")
-      : t("header_review_pending").replace("%s", String(remaining));
+    mainBanner.classList.toggle("is-waiting", isWaiting);
+    $("studentReviewBadge").textContent = badgeText;
     $("studentReviewTitle").textContent = t("banner_review_open_title");
     $("studentReviewDesc").textContent = fullDesc;
     const cta = $("studentReviewCta");
     cta.href = reviewUrl;
     cta.textContent = ctaLabel;
+    cta.classList.toggle("hidden", isWaiting);
     mainBanner.classList.remove("hidden");
   }
 
   if (modalBanner) {
     modalBanner.classList.toggle("is-done", isDone);
+    modalBanner.classList.toggle("is-waiting", isWaiting);
     $("modalReviewTitle").textContent = t("banner_review_open_title");
     $("modalReviewDesc").textContent = fullDesc;
     const mCta = $("modalReviewCta");
     mCta.href = reviewUrl;
     mCta.textContent = ctaLabel;
+    mCta.classList.toggle("hidden", isWaiting);
     modalBanner.classList.remove("hidden");
   }
 
@@ -645,6 +656,7 @@ function renderStudentReviewStatus(data) {
   if (openBtn) {
     openBtn.href = reviewUrl;
     openBtn.textContent = t("open_review_workspace");
+    openBtn.classList.toggle("hidden", isWaiting);
   }
 }
 
