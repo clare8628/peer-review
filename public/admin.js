@@ -744,6 +744,39 @@ $("closeReviewBtn").addEventListener("click", async () => {
   }
 });
 
+const clearReviewsBtnEl = $("clearReviewsBtn");
+if (clearReviewsBtnEl) {
+  clearReviewsBtnEl.addEventListener("click", async () => {
+    if (!currentCourseId) return;
+    const ok = confirm(
+      "確定要清除本課程所有的「互評評分與留言紀錄」嗎？\n\n✅ 學生已上傳的作品成果會完整保留，不會被刪除。\n⚠️ 此操作僅清除互評分數與留言，無法復原。"
+    );
+    if (!ok) return;
+
+    clearReviewsBtnEl.disabled = true;
+    try {
+      const res = await fetch(`${API}/admin/clear-reviews`, {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ course_id: currentCourseId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok) {
+        localStorage.setItem("settingsUpdated", Date.now().toString());
+        showAssignNotice(
+          true,
+          `已清除 ${data.deletedReviews || 0} 筆互評紀錄（所有學生作品成果均完整保留）`
+        );
+        await loadStats();
+      } else {
+        showAssignNotice(false, "清除互評紀錄失敗，請再試一次");
+      }
+    } finally {
+      clearReviewsBtnEl.disabled = false;
+    }
+  });
+}
+
 let lastRoster = [];
 let rosterFilter = "all";
 let rosterGroupFilter = "all";
