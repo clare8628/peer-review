@@ -1,4 +1,4 @@
-import { json, optionsResponse, getSettings, getCourseSettings, getStudentGroupRole, getReviewStatus } from "./_utils.js";
+import { json, optionsResponse, getSettings, getCourseSettings, getStudentGroupRole, verifyStudentEnrolled, getReviewStatus } from "./_utils.js";
 
 export async function onRequestOptions() {
   return optionsResponse();
@@ -46,6 +46,15 @@ export async function onRequestPost({ request, env }) {
   }
 
   const courseId = submission.course_id;
+  if (courseId) {
+    const check = await verifyStudentEnrolled(env.DB, courseId, studentId);
+    if (!check.enrolled) {
+      return json(
+        { ok: false, error: "not_enrolled_in_course", enrolledCourseName: check.enrolledCourseName },
+        403
+      );
+    }
+  }
   const settings = courseId ? await getCourseSettings(env.DB, courseId) : await getSettings(env.DB);
   const reviewStatus = getReviewStatus(settings);
   if (!reviewStatus.isOpen) {

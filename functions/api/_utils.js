@@ -151,6 +151,45 @@ export function shuffle(arr) {
   return a;
 }
 
+// Verifies that `studentId` actually belongs to `courseId`'s roster when the
+// course is linked to groupstu (or has a populated student roster). Prevents
+// cross-course leaks where a student logged into Class A opens Class B's URL
+// and submits or reviews under Class B.
+export async function verifyStudentEnrolled(db, courseId, studentId) {
+  if (!courseId || !studentId) return { enrolled: true, enrolledCourseName: "" };
+  const course = await db
+    .prepare("SELECT id, external_course_id FROM courses WHERE id = ?")
+    .bind(courseId)
+    .first();
+  if (!course) return { enrolled: false, enrolledCourseName: "" };
+
+  const inCourse = await db
+    .prepare("SELECT 1 FROM students WHERE course_id = ? AND student_id = ?")
+    .bind(courseId, studentId)
+    .first();
+  if (inCourse) return { enrolled: true, enrolledCourseName: "" };
+
+  // Enforce strictly whenever the course is linked to groupstu or already has a roster.
+  const hasRoster =
+    !!course.external_course_id ||
+    !!(await db.prepare("SELECT 1 FROM students WHERE course_id = ? LIMIT 1").bind(courseId).first());
+  if (!hasRoster) return { enrolled: true, enrolledCourseName: "" };
+
+  const actual = await db
+    .prepare(
+      `SELECT c.name FROM students st
+       JOIN courses c ON c.id = st.course_id
+       WHERE st.student_id = ? LIMIT 1`
+    )
+    .bind(studentId)
+    .first();
+
+  return {
+    enrolled: false,
+    enrolledCourseName: (actual && actual.name) || "",
+  };
+}
+
 // Resolves a student's effective group & upload permission:
 // - If the student has no group_name, OR their group has no leader in this course,
 //   they are treated as ungrouped (solo) and can upload their own work.

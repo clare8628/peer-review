@@ -20,7 +20,17 @@ if (isSimulation) {
   studentSession = { studentId: simStudentId, name: simStudentName || simStudentId };
 } else {
   try {
-    studentSession = JSON.parse(localStorage.getItem("session") || "null");
+    const parsed = JSON.parse(localStorage.getItem("session") || "null");
+    if (
+      parsed &&
+      parsed.studentId &&
+      parsed.courseId &&
+      (!courseId || String(parsed.courseId) === String(courseId))
+    ) {
+      studentSession = parsed;
+    } else {
+      studentSession = null;
+    }
   } catch (e) {
     studentSession = null;
   }

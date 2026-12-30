@@ -1,4 +1,4 @@
-import { json, optionsResponse, getSettings, getCourseSettings, shuffle, getStudentGroupRole, getReviewStatus, calcRecommendedReviews, ensureSubmissionDetailColumns } from "./_utils.js";
+import { json, optionsResponse, getSettings, getCourseSettings, shuffle, getStudentGroupRole, verifyStudentEnrolled, getReviewStatus, calcRecommendedReviews, ensureSubmissionDetailColumns } from "./_utils.js";
 
 export async function onRequestOptions() {
   return optionsResponse();
@@ -14,6 +14,16 @@ export async function onRequestGet({ request, env }) {
   const studentId = (url.searchParams.get("studentId") || "").trim();
   const courseId = parseInt(url.searchParams.get("courseId"), 10);
   if (!studentId) return json({ ok: false, error: "missing_studentId" }, 400);
+
+  if (courseId) {
+    const check = await verifyStudentEnrolled(env.DB, courseId, studentId);
+    if (!check.enrolled) {
+      return json(
+        { ok: false, error: "not_enrolled_in_course", enrolledCourseName: check.enrolledCourseName },
+        403
+      );
+    }
+  }
 
   const settings = courseId ? await getCourseSettings(env.DB, courseId) : await getSettings(env.DB);
   const reviewStatus = getReviewStatus(settings);

@@ -236,7 +236,25 @@ async function showSubmitStep() {
   await loadAssignments();
 }
 
+function formatEnrollmentError(data) {
+  const actual = data && data.enrolledCourseName ? `（你的修課班級為「${data.enrolledCourseName}」）` : "";
+  return `你不在本課程修課名單中${actual}，請切換至正確班級後再登入操作。`;
+}
+
+function ensureSessionMatchesCourse() {
+  if (!session || session.isSimulation) return;
+  const currentCourseId = getCourseId();
+  if (!currentCourseId || !session.courseId || String(session.courseId) !== String(currentCourseId)) {
+    session = null;
+    lastAssignmentsData = null;
+    localStorage.removeItem("session");
+    updateAuthButtonLabel();
+    renderStudentReviewStatus(null);
+  }
+}
+
 function openModal() {
+  ensureSessionMatchesCourse();
   $("authModalOverlay").classList.remove("hidden");
   if (session && session.studentId) {
     showSubmitStep();
@@ -352,7 +370,7 @@ $("loginForm").addEventListener("submit", async (e) => {
       $("loginError").classList.remove("hidden");
       return;
     }
-    session = { studentId: data.studentId, name: data.name };
+    session = { studentId: data.studentId, name: data.name, courseId: String(data.courseId || courseId) };
     localStorage.setItem("session", JSON.stringify(session));
     $("uploadPassword").value = "";
     updateAuthButtonLabel();
@@ -423,6 +441,14 @@ $("submitWorkBtn").addEventListener("click", async () => {
       await loadGallery();
       await loadCourseInfo();
     } else {
+      if (data.error === "not_enrolled_in_course") {
+        const msg = formatEnrollmentError(data);
+        doLogout();
+        openModal();
+        $("loginError").textContent = msg;
+        $("loginError").classList.remove("hidden");
+        return;
+      }
       $("submitError").textContent = data.error || "送出失敗，請稍後再試。";
       $("submitError").classList.remove("hidden");
     }
@@ -479,6 +505,18 @@ async function loadMySubmission() {
   const courseParam = courseId ? `&courseId=${courseId}` : "";
   const res = await fetch(`${API}/submissions?studentId=${encodeURIComponent(session.studentId)}${courseParam}`);
   const data = await res.json();
+  if (res.status === 403 && data.error === "not_enrolled_in_course") {
+    const msg = formatEnrollmentError(data);
+    session = null;
+    lastAssignmentsData = null;
+    localStorage.removeItem("session");
+    updateAuthButtonLabel();
+    renderStudentReviewStatus(null);
+    showPasswordStep();
+    $("loginError").textContent = msg;
+    $("loginError").classList.remove("hidden");
+    return;
+  }
   const role = data.role || { canUpload: true, hasEffectiveGroup: false, groupName: "", isLeader: false, leaderName: "" };
 
   const uploadSec = $("uploadFormSection");
@@ -1032,6 +1070,7 @@ async function trackPageView() {
   if (urlCourseId && localStorage.getItem("currentCourseId") !== urlCourseId) {
     localStorage.setItem("currentCourseId", urlCourseId);
   }
+  ensureSessionMatchesCourse();
   await trackPageView();
   await loadCourseInfo();
   pickQuote();

@@ -45,6 +45,7 @@ export async function onRequestPost({ request, env }) {
 
   return json({
     ok: true,
+    courseId,
     studentId: result.studentId,
     name: result.name,
     role,

@@ -1,4 +1,4 @@
-import { json, optionsResponse, getStudentGroupRole, ensureSubmissionDetailColumns } from "./_utils.js";
+import { json, optionsResponse, getStudentGroupRole, verifyStudentEnrolled, ensureSubmissionDetailColumns } from "./_utils.js";
 
 export async function onRequestOptions() {
   return optionsResponse();
@@ -10,6 +10,16 @@ export async function onRequestGet({ request, env }) {
   const studentId = url.searchParams.get("studentId");
   const courseId = parseInt(url.searchParams.get("courseId"), 10);
   if (!studentId) return json({ ok: false, error: "missing_studentId" }, 400);
+
+  if (courseId) {
+    const check = await verifyStudentEnrolled(env.DB, courseId, studentId);
+    if (!check.enrolled) {
+      return json(
+        { ok: false, error: "not_enrolled_in_course", enrolledCourseName: check.enrolledCourseName },
+        403
+      );
+    }
+  }
 
   const role = await getStudentGroupRole(env.DB, courseId, studentId);
 
@@ -70,6 +80,13 @@ export async function onRequestPost({ request, env }) {
   let targetStudentId = studentId;
   let targetName = name;
   if (courseId) {
+    const check = await verifyStudentEnrolled(env.DB, courseId, studentId);
+    if (!check.enrolled) {
+      return json(
+        { ok: false, error: "not_enrolled_in_course", enrolledCourseName: check.enrolledCourseName },
+        403
+      );
+    }
     const role = await getStudentGroupRole(env.DB, courseId, studentId);
     if (!role.canUpload) {
       return json({ ok: false, error: "leader_only_upload", leaderName: role.leaderName }, 403);
@@ -123,6 +140,13 @@ export async function onRequestDelete({ request, env }) {
 
   let submission = null;
   if (courseId) {
+    const check = await verifyStudentEnrolled(env.DB, courseId, studentId);
+    if (!check.enrolled) {
+      return json(
+        { ok: false, error: "not_enrolled_in_course", enrolledCourseName: check.enrolledCourseName },
+        403
+      );
+    }
     const role = await getStudentGroupRole(env.DB, courseId, studentId);
     if (!role.canUpload) {
       return json({ ok: false, error: "leader_only_upload", leaderName: role.leaderName }, 403);
